@@ -186,11 +186,6 @@ std::string Runtime::httpUrl() const
     return http ? http->url().toStdString() : std::string();
 }
 
-std::string Runtime::httpToken() const
-{
-    return http ? http->token().toStdString() : std::string();
-}
-
 HttpServer* Runtime::httpServer() const
 {
     return http.get();
