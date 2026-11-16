@@ -33,6 +33,7 @@
 #include <Mod/Agentic/App/Runtime.h>
 #include <Mod/Agentic/App/SessionManager.h>
 
+#include "TokenDialog.h"
 #include "ViewerBridge.h"
 
 using json = nlohmann::json;
@@ -144,6 +145,13 @@ ViewerBridge::ViewerBridge(QObject* parent)
     serverLabel = new QLabel();
     serverLabel->setObjectName(QStringLiteral("Agentic_ServerLabel"));
     serverLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    tokensButton = new QToolButton();
+    tokensButton->setObjectName(QStringLiteral("Agentic_TokensButton"));
+    tokensButton->setText(tr("Tokens..."));
+    tokensButton->setToolTip(tr("Add or delete the MCP server's access tokens"));
+    connect(tokensButton, &QToolButton::clicked, this, [this]() {
+        TokenDialog::showWindow(tokensButton->window());
+    });
     updateStatus();
 
     bridgeInstance = this;
@@ -195,7 +203,7 @@ QPlainTextEdit* ViewerBridge::codePanel() const
 
 std::vector<QWidget*> ViewerBridge::statusWidgets() const
 {
-    return {pause, projectLabel, documentLabel, serverLabel};
+    return {pause, projectLabel, documentLabel, serverLabel, tokensButton};
 }
 
 void ViewerBridge::updateStatus()
@@ -226,6 +234,7 @@ void ViewerBridge::updateStatus()
     serverLabel->setText(
         url.empty() ? (runtime.config().stdio ? tr("stdio") : QString()) : QString::fromStdString(url)
     );
+    tokensButton->setVisible(!url.empty());
 }
 
 void ViewerBridge::showCode(const std::string& title, const std::string& text, int firstLine, int lineCount)

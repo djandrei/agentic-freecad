@@ -316,6 +316,119 @@ def stage_v4(tmp):
     check("every panel is open again for the next run", all(p["visible"] for p in state()["panels"].values()))
 
 
+def http_ping(url, token):
+    """POSTs a ping from a worker thread while the main thread keeps serving,
+    since the server answers on the main thread. Returns the HTTP status."""
+    import threading
+    import urllib.error
+    import urllib.request
+
+    outcome = {}
+
+    def run():
+        request = urllib.request.Request(
+            url, data=b'{"jsonrpc":"2.0","id":1,"method":"ping"}', method="POST")
+        request.add_header("Content-Type", "application/json")
+        request.add_header("Authorization", f"Bearer {token}")
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                outcome["status"] = response.status
+        except urllib.error.HTTPError as e:
+            outcome["status"] = e.code
+        except Exception as e:  # noqa: BLE001 - reported as the check's detail
+            outcome["status"] = repr(e)
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    while worker.is_alive():
+        FreeCADGui.updateGui()
+        worker.join(0.01)
+    return outcome.get("status")
+
+
+def stage_tokens():
+    from PySide6.QtWidgets import (QApplication, QLabel, QLineEdit, QPushButton, QToolButton,
+                                   QTreeWidget)
+
+    mw = FreeCADGui.getMainWindow()
+    url = Agentic.config()["url"]
+    button = mw.findChild(QToolButton, "Agentic_TokensButton")
+    check("the status bar has a Tokens button", button is not None and button.isVisible())
+    button.click()
+    settle()
+    dialog = mw.findChild(QWidget_type(), "Agentic_TokenDialog")
+    check("the token window opens and stays open", dialog is not None and dialog.isVisible())
+    check("the token window is not modal", dialog is not None and not dialog.isModal())
+    tokens = dialog.findChild(QTreeWidget, "Agentic_TokenList")
+    warning = dialog.findChild(QLabel, "Agentic_TokenWarning")
+    clipboard = QApplication.clipboard()
+
+    def rows():
+        return [tokens.topLevelItem(i) for i in range(tokens.topLevelItemCount())]
+
+    def click(name):
+        dialog.findChild(QPushButton, name).click()
+        settle()
+
+    check("the startup token is listed", [r.text(0) for r in rows()] == ["startup"],
+          [r.text(0) for r in rows()])
+    check("tokens are masked", rows() and len(rows()[0].text(1)) < 64 and rows()[0].text(1).endswith("..."),
+          rows() and rows()[0].text(1))
+    check("the warning is hidden while tokens exist", not warning.isVisible())
+
+    tokens.setCurrentItem(rows()[0])
+    click("Agentic_TokenCopy")
+    startup = clipboard.text()
+    check("Copy token copies the full value", len(startup) == 64, startup)
+
+    dialog.findChild(QLineEdit, "Agentic_TokenLabel").setText("viewer-check")
+    click("Agentic_TokenAdd")
+    check("Add lists a new token", [r.text(0) for r in rows()] == ["startup", "viewer-check"],
+          [r.text(0) for r in rows()])
+    check("the new token is selected", tokens.currentItem() is rows()[1])
+    click("Agentic_TokenCopy")
+    added = clipboard.text()
+    check("the new token differs from the startup one", len(added) == 64 and added != startup, added)
+    click("Agentic_TokenCopyCommand")
+    command = clipboard.text()
+    check("Copy claude mcp add line names the URL and the token",
+          command.startswith("claude mcp add --transport http freecad " + url)
+          and f"Bearer {added}" in command, command)
+
+    check("the new token is accepted over HTTP", http_ping(url, added) == 200, http_ping(url, added))
+    check("a wrong token is refused", http_ping(url, "0" * 64) == 401)
+
+    tokens.setCurrentItem(rows()[1])
+    click("Agentic_TokenDelete")
+    check("Delete removes the token", [r.text(0) for r in rows()] == ["startup"])
+    check("a deleted token is refused over HTTP", http_ping(url, added) == 401, http_ping(url, added))
+    check("the startup token still works", http_ping(url, startup) == 200)
+
+    tokens.setCurrentItem(rows()[0])
+    click("Agentic_TokenDelete")
+    check("with no tokens the warning shows", warning.isVisible())
+    check("with no tokens the startup token is refused", http_ping(url, startup) == 401)
+    check("buttons need a selection", not dialog.findChild(QPushButton, "Agentic_TokenDelete").isEnabled())
+
+    click("Agentic_TokenAdd")
+    check("a token can be added again", len(rows()) == 1 and not warning.isVisible())
+    dialog.close()
+    settle()
+    button.click()
+    settle()
+    again = mw.findChild(QWidget_type(), "Agentic_TokenDialog")
+    check("the window reopens with the same tokens", again is not None and again.isVisible()
+          and again.findChild(QTreeWidget, "Agentic_TokenList").topLevelItemCount() == 1)
+    again.close()
+    settle()
+
+
+def QWidget_type():
+    from PySide6.QtWidgets import QDialog
+
+    return QDialog
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="agentic-viewer-")
     try:
@@ -324,6 +437,7 @@ def main():
         stage_v2(tmp)
         stage_v3(tmp)
         stage_v4(tmp)
+        stage_tokens()
     except Exception:
         log("FAIL exception\n" + traceback.format_exc())
         failures.append("exception")

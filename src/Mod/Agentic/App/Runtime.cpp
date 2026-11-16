@@ -191,6 +191,11 @@ std::string Runtime::httpToken() const
     return http ? http->token().toStdString() : std::string();
 }
 
+HttpServer* Runtime::httpServer() const
+{
+    return http.get();
+}
+
 void Runtime::setGuiAvailable(bool available)
 {
     gui = available;

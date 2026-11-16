@@ -44,7 +44,8 @@ public:
     QTreeWidget* messagesPanel() const;
     QPlainTextEdit* codePanel() const;
 
-    /// Status-bar widgets, left to right: Pause, project, document, server.
+    /// Status-bar widgets, left to right: Pause, project, document, server,
+    /// the access-tokens button.
     std::vector<QWidget*> statusWidgets() const;
     /// Refreshes the status-bar texts (project, document state, server URL).
     void updateStatus();
@@ -117,6 +118,7 @@ private:
     QLabel* projectLabel {nullptr};
     QLabel* documentLabel {nullptr};
     QLabel* serverLabel {nullptr};
+    QToolButton* tokensButton {nullptr};
     std::string codeTitle;
     std::uint64_t callMessagesFrom {0};
     bool modelPending {false};

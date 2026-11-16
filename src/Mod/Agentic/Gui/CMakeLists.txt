@@ -21,6 +21,8 @@ set(AgenticGui_SRCS
     PreCompiled.h
     TaskPanelEngine.cpp
     TaskPanelEngine.h
+    TokenDialog.cpp
+    TokenDialog.h
     ViewerBridge.cpp
     ViewerBridge.h
     ViewerShell.cpp

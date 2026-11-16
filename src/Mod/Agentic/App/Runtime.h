@@ -53,6 +53,9 @@ public:
     /// The HTTP endpoint and token while the HTTP transport runs, else empty.
     std::string httpUrl() const;
     std::string httpToken() const;
+    /// The HTTP transport while it runs, else null. The viewer manages its
+    /// access tokens through it.
+    HttpServer* httpServer() const;
 
     void setGuiAvailable(bool available);
     bool guiAvailable() const;
