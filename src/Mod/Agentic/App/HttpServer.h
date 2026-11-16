@@ -4,8 +4,10 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QHash>
 #include <QObject>
 #include <QString>
@@ -20,12 +22,23 @@ namespace Agentic
 
 class Protocol;
 
+/// A bearer token accepted by the HTTP transport. Tokens live in memory for
+/// the life of the process only; they are never written anywhere.
+struct AccessToken
+{
+    int id {0};
+    QString label;
+    QString value;
+    QDateTime created;
+};
+
 /// The HTTP transport: MCP Streamable HTTP without the SSE stream.
 ///
 /// Listens on 127.0.0.1 only. Every request is a POST to /mcp carrying one
 /// JSON-RPC message; the response carries the JSON-RPC response, or 202 for
-/// a notification. A per-start bearer token is required, and a request with
-/// an Origin header that is not local is refused. Qt sockets deliver on the
+/// a notification. A bearer token from the token list is required, and a
+/// request with an Origin header that is not local is refused. The list starts
+/// with one token labelled "startup"; the viewer adds and deletes tokens. Qt sockets deliver on the
 /// thread that owns the server, the main thread, so requests already run
 /// where the documents and the interpreter live.
 class AgenticExport HttpServer: public QObject
@@ -37,8 +50,17 @@ public:
 
     bool listen(quint16 port);
     quint16 port() const;
+    /// The token created at start (printed on stderr), even after it was deleted.
     QString token() const;
     QString url() const;
+
+    /// Adds a token with a fresh random value and returns it.
+    const AccessToken& addToken(const QString& label);
+    /// Removes the token with this id; false when there is none.
+    bool removeToken(int id);
+    const std::vector<AccessToken>& tokens() const;
+    /// True when `authorization` is "Bearer <value>" for a token in the list.
+    bool accepts(const QByteArray& authorization) const;
 
 
 private Q_SLOTS:
@@ -59,7 +81,9 @@ private:
 
     Protocol& protocol;
     QTcpServer server;
-    QString tokenValue;
+    QString startupToken;
+    std::vector<AccessToken> tokenList;
+    int nextTokenId {1};
     QHash<QTcpSocket*, QByteArray> buffers;
 };
 

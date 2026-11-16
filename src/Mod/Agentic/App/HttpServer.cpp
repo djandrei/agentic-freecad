@@ -7,6 +7,8 @@
 #include <QTcpSocket>
 #include <QUrl>
 
+#include <Base/Console.h>
+
 #include "HttpServer.h"
 #include "Protocol.h"
 
@@ -69,8 +71,8 @@ bool originIsLocal(const QByteArray& origin)
 HttpServer::HttpServer(Protocol& protocol, QObject* parent)
     : QObject(parent)
     , protocol(protocol)
-    , tokenValue(randomToken())
 {
+    startupToken = addToken(QStringLiteral("startup")).value;
     connect(&server, &QTcpServer::newConnection, this, &HttpServer::onNewConnection);
 }
 
@@ -86,7 +88,46 @@ quint16 HttpServer::port() const
 
 QString HttpServer::token() const
 {
-    return tokenValue;
+    return startupToken;
+}
+
+const AccessToken& HttpServer::addToken(const QString& label)
+{
+    AccessToken token;
+    token.id = nextTokenId++;
+    token.label = label;
+    token.value = randomToken();
+    token.created = QDateTime::currentDateTime();
+    tokenList.push_back(token);
+    Base::Console().log("Agentic: access token {} added ({})\n", token.id, label.toStdString());
+    return tokenList.back();
+}
+
+bool HttpServer::removeToken(int id)
+{
+    for (auto it = tokenList.begin(); it != tokenList.end(); ++it) {
+        if (it->id == id) {
+            Base::Console().log("Agentic: access token {} deleted ({})\n", id, it->label.toStdString());
+            tokenList.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+const std::vector<AccessToken>& HttpServer::tokens() const
+{
+    return tokenList;
+}
+
+bool HttpServer::accepts(const QByteArray& authorization) const
+{
+    for (const AccessToken& token : tokenList) {
+        if (authorization == "Bearer " + token.value.toUtf8()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 QString HttpServer::url() const
@@ -161,8 +202,7 @@ void HttpServer::handle(QTcpSocket* socket, const QByteArray& head, const QByteA
         respond(socket, 403, "Forbidden", R"({"error":"foreign origin"})");
         return;
     }
-    const QByteArray expected = "Bearer " + tokenValue.toUtf8();
-    if (request.headers.value("authorization") != expected) {
+    if (!accepts(request.headers.value("authorization"))) {
         respond(socket, 401, "Unauthorized", R"({"error":"bearer token required"})");
         return;
     }
