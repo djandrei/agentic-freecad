@@ -39,8 +39,9 @@ Agentic: claude mcp add --transport http freecad http://127.0.0.1:7331/mcp --hea
 ```
 
 The last one is ready to paste. The server listens on `127.0.0.1` only,
-requires the per-start bearer token, and refuses requests whose `Origin`
-header is not local. Each request is a POST of one JSON-RPC message to
+requires a bearer token, and refuses requests whose `Origin`
+header is not local. In the viewer, **Tokens...** next to the server URL adds
+and deletes tokens for this run (see `viewer.md`). Each request is a POST of one JSON-RPC message to
 `/mcp`; there is no SSE stream.
 
 ## Without an MCP SDK

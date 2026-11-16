@@ -47,8 +47,31 @@ watches the session and never drives it.
 The status bar shows the project, the active document with its objects in
 error (red) or `ok`, the server URL, and **Pause agent**: while it is down
 every tool call fails with a message telling the agent that a person
-paused it, and nothing changes. It is the only intervention a person has;
-everything else in the viewer is invisible to the agent.
+paused it, and nothing changes. Pause and the access tokens (below) are the
+only interventions a person has; everything else in the viewer is invisible
+to the agent.
+
+## Access tokens
+
+With the HTTP transport the status bar has a **Tokens...** button next to the
+server URL. It opens a small non-modal window listing the bearer tokens the
+server accepts: label, the first 8 characters of the value, and the creation
+time. The list starts with the token printed on stderr, labelled `startup`.
+
+- **Add** makes a new random token, with the label typed next to it (optional),
+  and selects it.
+- **Copy token** and **Copy claude mcp add line** put the selected token, or the
+  ready-to-paste registration line, on the clipboard; the window never shows a
+  full value.
+- **Delete** removes the selected token without asking; the next request that
+  carries it gets 401. Deleting every token is allowed, and the window then
+  warns that every request is refused.
+
+Tokens last until FreeCAD exits and are never saved. Adding and deleting is
+logged in the Messages panel by label and id, never by value. Only the viewer
+manages tokens: there is no MCP tool or Python function for it. Code the agent
+runs through `python` lives in the same process, so the process, not the
+token, is the trust boundary.
 
 Activity and changes are kept per project and switch with the current
 project, the one the last tool call addressed.
