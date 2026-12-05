@@ -99,6 +99,9 @@ private:
     bool viewOnly {false};
     bool applied {false};
     bool restoring {false};
+    /// Set once the event loop has ended: the main window is destroyed next,
+    /// and its teardown (docks hidden, focus moved) must not reach the shell.
+    bool quitting {false};
 };
 
 }  // namespace Agentic

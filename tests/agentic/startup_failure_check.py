@@ -11,6 +11,8 @@ the process must exit, instead of waiting on a message box nobody can see:
 2. FreeCAD on the offscreen platform, same HOME: exits with 100 and prints the
    error on stderr, instead of waiting on a message box.
 3. FreeCAD --version on the offscreen platform prints the version and exits 0.
+4. An agent viewer that exits normally (a startup script calling sys.exit(0))
+   exits with 0, without crashing while its main window is destroyed.
 
     python3 tests/agentic/startup_failure_check.py build/relWithDebInfo/bin/FreeCAD
 """
@@ -42,6 +44,9 @@ def main(binary):
         os.makedirs(writable_home)
         os.makedirs(readonly_home)
         os.chmod(readonly_home, 0o555)
+        exit_script = os.path.join(folder, "exit0.py")
+        with open(exit_script, "w") as handle:
+            handle.write("import sys\nsys.exit(0)\n")
         try:
             checks = [
                 ("FreeCADCmd, read-only HOME", [cmd, "-c", "pass"], readonly_home, 100,
@@ -51,6 +56,9 @@ def main(binary):
                 ("FreeCAD offscreen --version", [binary, "--version"], writable_home, 0,
                  "stdout", "FreeCAD"),
             ]
+            checks.append(("FreeCAD agent viewer, sys.exit(0)",
+                           [binary, "--agent", "--agent-headless", "--agent-port", "0", exit_script],
+                           writable_home, 0, "stderr", "Agentic: MCP server at"))
             for label, command, home, code, stream, text in checks:
                 try:
                     result = run(command, home)

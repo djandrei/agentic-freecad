@@ -121,7 +121,10 @@ void ViewerShell::apply()
 
     restoreLayout();
     claimStatusBar();
-    connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() { saveLayout(); });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
+        saveLayout();
+        quitting = true;
+    });
 
     // Upstream modules (the Start page) act on guiInitialized, which may come
     // after this; tidy again then.
@@ -156,6 +159,9 @@ void ViewerShell::addPanel(
 
     connect(toggle, &QToolButton::toggled, dock, [dock](bool on) { dock->setVisible(on); });
     connect(dock, &QDockWidget::visibilityChanged, this, [this, title](bool visible) {
+        if (quitting) {
+            return;
+        }
         Panel& panel = panels[title];
         // visibilityChanged also fires when a dock is merely covered; the
         // toggle follows whether it is open.
@@ -283,6 +289,9 @@ void ViewerShell::hideClassicStatusWidget(QWidget* widget)
 
 bool ViewerShell::eventFilter(QObject* watched, QEvent* event)
 {
+    if (quitting) {
+        return false;
+    }
     if (watched == mainWindow->statusBar()) {
         if (event->type() == QEvent::ChildAdded) {
             if (auto widget = qobject_cast<QWidget*>(static_cast<QChildEvent*>(event)->child())) {
