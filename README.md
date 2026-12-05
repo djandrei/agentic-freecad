@@ -1,3 +1,55 @@
+# agentic-freecad
+
+This fork of [FreeCAD](https://www.freecad.org) lets an AI agent model with FreeCAD itself.
+A Model Context Protocol (MCP) server runs inside FreeCAD and offers it to the agent as
+structured tools (74 of them, plus 5 resources and 2 prompts): documents, objects and
+properties, sketches, workbench commands and task panels, Python, geometry checks, camera
+and captures, import and export, add-ons, and FreeCAD's documentation. Any MCP client
+works, for example Claude Code:
+
+```bash
+claude mcp add freecad -- env QT_QPA_PLATFORM=offscreen /path/to/FreeCAD --agent-stdio   # headless
+FreeCAD --agent                       # with the viewer; prints the URL and the token
+```
+
+The agent works in a project folder, and by default every modifying call saves its
+documents there, so the folder is always the current state. `python_run` runs Python
+inside FreeCAD as one transaction, rolled back on an error, and every change is logged
+with the Python that makes it. In viewer mode a person watches the model, the agent's
+calls and the Python it runs, and can pause the agent. `FreeCAD` without `--agent` is the
+usual FreeCAD. Captures need an X server; on a machine without a display, Xvfb is enough.
+
+Fork code lives in `src/Mod/Agentic`. Upstream files are touched only by small hooks
+behind the `BUILD_AGENTIC` CMake option (on by default) and by a few general fixes, all
+listed in [upstream merges](doc/agentic/upstream-merge.md). Fork work is on the `agentic`
+branch, and `main` mirrors upstream FreeCAD.
+
+Documentation: [overview](doc/agentic/README.md), [connecting a client](doc/agentic/client-setup.md),
+[tool reference](doc/agentic/tools.md), [the viewer](doc/agentic/viewer.md),
+[command parity](doc/agentic/parity.md), [upstream merges](doc/agentic/upstream-merge.md).
+
+### The viewer
+
+![The agent viewer after an agent built a 15-part pillow-block shaft unit](doc/agentic/images/viewer.png)
+
+`FreeCAD --agent` after an agent built a 15-part pillow-block shaft unit over HTTP: the
+model tree and the properties of the last part it touched on the left, the 3D view in the
+middle, the last Python it ran on the right, its tool calls, change log and messages at
+the bottom, and the status bar with Pause agent, the document state, the server URL and
+the panel toggles.
+
+### Building
+
+```bash
+pixi run initialize      # git submodules, once
+pixi run configure
+pixi run build           # build/relWithDebInfo/bin/FreeCAD and FreeCADCmd
+```
+
+Below this line is FreeCAD's own README, unchanged.
+
+---
+
 <a href="https://freecad.org"><img src="/src/Gui/Icons/freecad.svg" height="100px" width="100px"></a>
 
 ### Your own 3D Parametric Modeler
