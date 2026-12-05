@@ -93,7 +93,13 @@ void installAgentMode()
     // hidden window and the module must not depend on how the window is shown.
     QTimer::singleShot(0, shell, [shell, &runtime] {
         shell->apply();
-        runtime.start();
+        if (!runtime.start()) {
+            // The server cannot run (a bad port, a port in use, a refused option)
+            // and has said why: exit with an error instead of running on without
+            // listening. sys.exit raises Base::SystemExitException, which
+            // GUIApplication::notify turns into the process's exit code.
+            Base::Interpreter().runString("import sys\nsys.exit(1)");
+        }
         if (Agentic::ViewerBridge* bridge = Agentic::ViewerBridge::instance()) {
             bridge->updateStatus();  // the server URL is known now
         }

@@ -11,13 +11,17 @@ the process must exit, instead of waiting on a message box nobody can see:
 2. FreeCAD on the offscreen platform, same HOME: exits with 100 and prints the
    error on stderr, instead of waiting on a message box.
 3. FreeCAD --version on the offscreen platform prints the version and exits 0.
-4. An agent viewer that exits normally (a startup script calling sys.exit(0))
+4. An agent launch whose HTTP server cannot start (for example
+   a port in use) exits with 1 and says why, with FreeCAD and FreeCADCmd,
+   instead of running on without listening.
+5. An agent viewer that exits normally (a startup script calling sys.exit(0))
    exits with 0, without crashing while its main window is destroyed.
 
     python3 tests/agentic/startup_failure_check.py build/relWithDebInfo/bin/FreeCAD
 """
 
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -44,6 +48,10 @@ def main(binary):
         os.makedirs(writable_home)
         os.makedirs(readonly_home)
         os.chmod(readonly_home, 0o555)
+        busy = socket.socket()
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        busy_port = str(busy.getsockname()[1])
         exit_script = os.path.join(folder, "exit0.py")
         with open(exit_script, "w") as handle:
             handle.write("import sys\nsys.exit(0)\n")
@@ -56,6 +64,10 @@ def main(binary):
                 ("FreeCAD offscreen --version", [binary, "--version"], writable_home, 0,
                  "stdout", "FreeCAD"),
             ]
+            for name, exe in (("FreeCAD", binary), ("FreeCADCmd", cmd)):
+                agent = [exe, "--agent", "--agent-headless", "--agent-port"]
+                checks.append((f"{name} with its port in use", agent + [busy_port],
+                               writable_home, 1, "stderr", "cannot listen on 127.0.0.1"))
             checks.append(("FreeCAD agent viewer, sys.exit(0)",
                            [binary, "--agent", "--agent-headless", "--agent-port", "0", exit_script],
                            writable_home, 0, "stderr", "Agentic: MCP server at"))
@@ -75,6 +87,7 @@ def main(binary):
                           f"  stdout: {result.stdout[-300:]!r}\n  stderr: {result.stderr[-300:]!r}")
                     failures += 1
         finally:
+            busy.close()
             os.chmod(readonly_home, 0o755)
     return 1 if failures else 0
 
