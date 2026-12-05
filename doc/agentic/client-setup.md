@@ -6,12 +6,26 @@ every request on FreeCAD's main thread, one at a time.
 ## stdio: the client starts FreeCAD
 
 The client spawns FreeCAD and talks JSON-RPC over its stdin and stdout, one
-message per line. No window is shown; the 3D views render offscreen.
+message per line. No window is shown.
 
 ```bash
 claude mcp add freecad -- env QT_QPA_PLATFORM=offscreen \
     /path/to/build/bin/FreeCAD --agent-stdio --project /path/to/project
 ```
+
+The 3D views still need an X server for OpenGL, even with the `offscreen`
+platform: without one, `view_capture` fails with `Offscreen rendering
+failed`. On a machine with no display (a server, a container), run FreeCAD
+under Xvfb, which renders with Mesa's software OpenGL:
+
+```bash
+claude mcp add freecad -- xvfb-run -a env QT_QPA_PLATFORM=offscreen \
+    /path/to/build/bin/FreeCAD --agent-stdio --project /path/to/project
+```
+
+A launcher that builds FreeCAD's environment itself must pass both `DISPLAY`
+and `XAUTHORITY`; with `DISPLAY` alone the X server refuses the connection
+and there is no OpenGL context.
 
 `FreeCADCmd --agent-stdio` works too, without the GUI tools (commands, task
 panels, selection, camera, captures, edit mode, drawings): `status` reports
@@ -29,6 +43,9 @@ transport. Diagnostics go to stderr.
 /path/to/build/bin/FreeCAD --agent --agent-port 7331                 # fixed port
 QT_QPA_PLATFORM=offscreen FreeCAD --agent --agent-headless --agent-port 7331
 ```
+
+`--agent-headless` shows no window but has the same need for an X server
+for captures: on a machine with no display, start it under `xvfb-run -a`.
 
 On start the server prints three lines on stderr:
 
@@ -106,6 +123,9 @@ bwrap \
 The whole filesystem is read-only except the project folder, FreeCAD's state
 folder and a private `/tmp`; `--unshare-all` also cuts the network, so addon
 installs and wiki fetches fail cleanly (use `--share-net` to allow them).
+The private `/tmp` also hides the X server's socket (`/tmp/.X11-unix`), so
+captures fail unless Xvfb runs inside the sandbox (wrap the FreeCAD command in
+`xvfb-run -a`).
 Only the stdio transport works without a network: the HTTP server's
 loopback is private to the sandbox.
 
