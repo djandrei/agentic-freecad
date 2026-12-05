@@ -257,7 +257,7 @@ Stage 0 is the skeleton that the rest is built on:
 
 - the `Agentic` module (`src/Mod/Agentic`), enabled by `BUILD_AGENTIC`;
 - the command-line options `--agent`, `--agent-stdio`, `--agent-port`,
-  `--agent-headless`, `--project`;
+  `--agent-headless`, `--agent-token-file`, `--project`;
 - a JSON-RPC 2.0 / MCP protocol layer with `initialize`, `ping`,
   `tools/list`, `tools/call`, and two tools, `version` and `status`;
 - the stdio transport (`--agent-stdio`): one JSON message per line, requests
@@ -309,6 +309,7 @@ QT_QPA_PLATFORM=offscreen build/relWithDebInfo/bin/FreeCAD -t TestAgenticGui
 python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCAD
 python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCADCmd
 python3 tests/agentic/http_smoke.py build/relWithDebInfo/bin/FreeCAD
+python3 tests/agentic/token_file_check.py build/relWithDebInfo/bin/FreeCAD
 QT_QPA_PLATFORM=offscreen build/relWithDebInfo/bin/FreeCAD tests/agentic/make_tools_reference.py   # regenerates tools.md
 ```
 

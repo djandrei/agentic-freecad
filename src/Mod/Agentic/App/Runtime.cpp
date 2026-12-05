@@ -2,6 +2,10 @@
 
 #include "PreCompiled.h"
 
+#include <filesystem>
+#include <fstream>
+#include <system_error>
+
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 
@@ -25,6 +29,55 @@
 
 namespace Agentic
 {
+
+namespace
+{
+
+/// Writes the bearer token to path, readable and writable by the owner only.
+/// The token goes to a temporary file next to path that is restricted before
+/// the token is written, then renamed into place, so a process waiting for
+/// path never reads a partial token. Leaves no temporary file on failure.
+bool writeTokenFile(const std::filesystem::path& path, const std::string& token)
+{
+    std::filesystem::path tmp = path;
+    tmp += ".tmp";
+
+    std::error_code ec;
+    std::filesystem::remove(tmp, ec);
+
+    {
+        std::ofstream create(tmp, std::ios::trunc);
+        if (!create) {
+            return false;
+        }
+    }
+
+    std::filesystem::permissions(
+        tmp,
+        std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+        std::filesystem::perm_options::replace,
+        ec
+    );
+    if (!ec) {
+        std::ofstream out(tmp, std::ios::trunc);
+        out << token << '\n';
+        out.close();
+        if (!out) {
+            ec = std::make_error_code(std::errc::io_error);
+        }
+    }
+    if (!ec) {
+        std::filesystem::rename(tmp, path, ec);
+    }
+    if (ec) {
+        std::error_code ignored;
+        std::filesystem::remove(tmp, ignored);
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
 
 Runtime& Runtime::instance()
 {
@@ -123,6 +176,14 @@ bool Runtime::start()
         }
     }
 
+    if (cfg.stdio && !cfg.tokenFile.empty()) {
+        // Straight to stderr: stdio mode silences the console and the stderr
+        // logger is not attached yet.
+        std::fprintf(stderr, "Agentic: --agent-token-file applies only to the HTTP transport\n");
+        std::fflush(stderr);
+        return false;
+    }
+
     if (cfg.stdio) {
         logger = std::make_unique<StderrLogger>();
         Base::Console().attachObserver(logger.get());
@@ -138,21 +199,34 @@ bool Runtime::start()
         Base::Console().error("Agentic: cannot listen on 127.0.0.1:{}\n", cfg.port);
         return false;
     }
+    // The token file is written only once the server listens, so its
+    // appearance tells the launching process that requests can be sent.
+    if (!cfg.tokenFile.empty()
+        && !writeTokenFile(std::filesystem::path(cfg.tokenFile), server->token().toStdString())) {
+        Base::Console().error("Agentic: cannot write the token file {}\n", cfg.tokenFile);
+        return false;
+    }
     http = std::move(server);
 
     // The client needs these lines; they go to stderr whatever the console
-    // settings are, in a form that can be pasted.
+    // settings are, in a form that can be pasted. With a token file the token
+    // stays out of stderr, which a supervisor may collect into its logs.
     const std::string url = http->url().toStdString();
     const std::string token = http->token().toStdString();
     std::fprintf(stderr, "Agentic: MCP server at %s\n", url.c_str());
-    std::fprintf(stderr, "Agentic: token %s\n", token.c_str());
-    std::fprintf(
-        stderr,
-        "Agentic: claude mcp add --transport http freecad %s --header \"Authorization: Bearer "
-        "%s\"\n",
-        url.c_str(),
-        token.c_str()
-    );
+    if (cfg.tokenFile.empty()) {
+        std::fprintf(stderr, "Agentic: token %s\n", token.c_str());
+        std::fprintf(
+            stderr,
+            "Agentic: claude mcp add --transport http freecad %s --header \"Authorization: "
+            "Bearer %s\"\n",
+            url.c_str(),
+            token.c_str()
+        );
+    }
+    else {
+        std::fprintf(stderr, "Agentic: token written to %s\n", cfg.tokenFile.c_str());
+    }
     std::fflush(stderr);
     Base::Console().log("Agentic: MCP server at {}\n", url);
     return true;

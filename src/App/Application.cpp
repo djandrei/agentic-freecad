@@ -2477,6 +2477,7 @@ void parseProgramOptions(int ac, char ** av, const std::string& exe, boost::prog
     ("agent-stdio", "Agent mode with the MCP server on stdin/stdout and no window")
     ("agent-port", boost::program_options::value<int>(), "Agent mode: serve MCP over HTTP on this loopback port")
     ("agent-headless", "Agent mode without a window")
+    ("agent-token-file", boost::program_options::value<std::string>(), "Agent mode over HTTP: write the bearer token to this file instead of printing it")
     ("project", boost::program_options::value<std::string>(), "Agent mode: project folder to open")
 #endif
     ;
@@ -2695,6 +2696,9 @@ void processProgramOptions(const boost::program_options::variables_map& vm, std:
         }
         if (vm.contains("agent-port")) {
             mConfig["AgentPort"] = std::to_string(vm["agent-port"].as<int>());
+        }
+        if (vm.contains("agent-token-file")) {
+            mConfig["AgentTokenFile"] = vm["agent-token-file"].as<std::string>();
         }
         // A headless launch does not use StartHidden: that mode skips guiInitialized
         // and quits after processing files. The Agentic module's Init.py selects the

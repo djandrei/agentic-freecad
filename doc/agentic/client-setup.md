@@ -44,6 +44,20 @@ header is not local. In the viewer, **Tokens...** next to the server URL adds
 and deletes tokens for this run (see `viewer.md`). Each request is a POST of one JSON-RPC message to
 `/mcp`; there is no SSE stream.
 
+When another program launches FreeCAD (a supervisor, a container sidecar),
+add `--agent-token-file FILE` with a fixed `--agent-port`: the token is
+written to `FILE` (owner read and write only) once the server listens, and
+stderr shows `Agentic: token written to FILE` instead of the token. The file
+appears complete in one step, so waiting for it is a readiness check. It
+holds the `startup` token and is written once: tokens added or deleted in
+the viewer later do not change it. With `--agent-stdio` the option is
+refused and the server does not start.
+
+```bash
+QT_QPA_PLATFORM=offscreen FreeCAD --agent --agent-headless --agent-port 7331 \
+    --project /work/project --agent-token-file /run/session/token
+```
+
 ## Without an MCP SDK
 
 `tests/agentic/mcp_client.py` is a small client in the standard library, for

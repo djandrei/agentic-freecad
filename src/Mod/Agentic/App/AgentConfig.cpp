@@ -28,6 +28,7 @@ AgentConfig AgentConfig::fromApplication()
     cfg.stdio = configValue("AgentStdio") == "1";
     cfg.headless = configValue("AgentHeadless") == "1";
     cfg.project = configValue("AgentProject");
+    cfg.tokenFile = configValue("AgentTokenFile");
     const std::string port = configValue("AgentPort");
     if (!port.empty()) {
         cfg.port = std::stoi(port);

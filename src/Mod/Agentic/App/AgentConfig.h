@@ -12,8 +12,8 @@ namespace Agentic
 /// The agent-mode settings taken from the command line.
 ///
 /// App::Application fills the configuration keys AgentMode, AgentStdio,
-/// AgentHeadless, AgentPort and AgentProject while parsing the program
-/// options; this struct reads them back in one place.
+/// AgentHeadless, AgentPort, AgentProject and AgentTokenFile while parsing
+/// the program options; this struct reads them back in one place.
 struct AgenticExport AgentConfig
 {
     bool enabled {false};
@@ -21,6 +21,8 @@ struct AgenticExport AgentConfig
     bool headless {false};
     int port {0};
     std::string project;
+    /// HTTP only: where to write the bearer token instead of printing it.
+    std::string tokenFile;
 
     static AgentConfig fromApplication();
 };

@@ -56,7 +56,8 @@ to the agent.
 With the HTTP transport the status bar has a **Tokens...** button next to the
 server URL. It opens a small non-modal window listing the bearer tokens the
 server accepts: label, the first 8 characters of the value, and the creation
-time. The list starts with the token printed on stderr, labelled `startup`.
+time. The list starts with the token printed on stderr (or written to the
+`--agent-token-file`), labelled `startup`.
 
 - **Add** makes a new random token, with the label typed next to it (optional),
   and selects it.
