@@ -115,9 +115,16 @@ static bool desktopFileIsAvailable(const QString&)
 }
 #endif
 
+// On the offscreen platform nobody can see or answer a message box, and its
+// exec() would wait forever: messages go to the terminal instead.
+static bool canShowMessageBox()
+{
+    return inGuiMode() && QApplication::platformName() != QLatin1String("offscreen");
+}
+
 static void displayInfo(const std::string& msg, bool preformatted = true)
 {
-    if (inGuiMode()) {
+    if (canShowMessageBox()) {
         QString qMsg = QString::fromStdString(msg);
         QString appName = QString::fromStdString(App::Application::getExecutableName());
         QMessageBox msgBox;
@@ -134,7 +141,7 @@ static void displayInfo(const std::string& msg, bool preformatted = true)
 
 static void displayCritical(const QString& msg, bool preformatted = true)
 {
-    if (inGuiMode()) {
+    if (canShowMessageBox()) {
         QString appName = QString::fromStdString(App::Application::getExecutableName());
         QString title = QObject::tr("Initialization of %1 failed").arg(appName);
         QString text = preformatted ? QStringLiteral("<pre>%1</pre>").arg(msg) : msg;
