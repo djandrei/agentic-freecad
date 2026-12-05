@@ -20,7 +20,9 @@ Forked from FreeCAD `main` at commit `487bcfa1e0` (2026-11-07, version 27.1.0).
 
 ## Upstream files edited
 
-Every hook is wrapped in `if(BUILD_AGENTIC)` or `#ifdef BUILD_AGENTIC`.
+Every hook is wrapped in `if(BUILD_AGENTIC)` or `#ifdef BUILD_AGENTIC`. The rows
+described as general fixes are not hooks: they are unguarded, each in its own
+commit, so they can be offered upstream (rule 3 below).
 
 | File | Hook |
 |---|---|
@@ -33,8 +35,11 @@ Every hook is wrapped in `if(BUILD_AGENTIC)` or `#ifdef BUILD_AGENTIC`.
 | `.pre-commit-config.yaml` | `src/Mod/Agentic` added to the formatting allowlist |
 | `.gitignore` | `/doc/` narrowed to `/doc/*` with `!/doc/agentic/`, so this documentation is tracked while the Doxygen output folder stays ignored |
 | `.github/workflows/sub_buildPixi.yml` | the problem-matcher paths use `github.workspace` instead of `runner.workspace` plus `/FreeCAD`, which only exists when the repository is named FreeCAD; a general fix that can be offered upstream as is |
+| `src/Main/MainCmd.cpp` | not a hook: the startup error handler checks `Py_IsInitialized()` before asking the interpreter for Python's path, which crashed `FreeCADCmd` when `Application::init()` failed early (a read-only `HOME`); a general fix in its own commit (`b0cd1599d3`), unguarded, that can be offered upstream as is |
+| `src/Main/MainGui.cpp` | not a hook: `displayInfo()` and `displayCritical()` print to the terminal instead of opening a message box on the `offscreen` Qt platform, where nobody can answer it and startup hung; a general fix in its own commit (`de131a2e0d`), unguarded, that can be offered upstream as is |
 
-No hook is needed in `src/Main/MainGui.cpp` or `src/Gui/Application.cpp`:
+No hook is needed in `src/Main/MainGui.cpp` or `src/Gui/Application.cpp`
+(the `src/Main` rows above are general fixes, not hooks):
 the module's `Init.py` runs inside `App::Application::init()`, early enough
 to select the `offscreen` Qt platform for a headless launch, and its
 `InitGui.py` runs during GUI startup, early enough to queue a
