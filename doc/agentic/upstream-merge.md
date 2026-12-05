@@ -4,6 +4,18 @@ The fork stays mergeable by keeping its code in its own module and touching
 upstream files in as few places as possible. This page lists every upstream
 edit and the procedure for merging upstream `main`.
 
+## Branches
+
+| Branch | Content |
+|---|---|
+| `main` | an exact mirror of upstream FreeCAD `main`: no fork commits, ever; only fast-forwarded to an upstream commit |
+| `agentic` | all fork work, branched from `main`; upstream is merged into it, never rebased |
+
+`git diff main...agentic` (with `--stat` or `-- <path>`) shows everything the
+fork changes, and stays correct after each upstream merge because the merge
+base moves with `main`. A general fix meant for upstream (rule 3) can be
+cherry-picked onto a branch made from `main`, without fork code.
+
 ## Baseline
 
 Forked from FreeCAD `main` at commit `487bcfa1e0` (2026-11-07, version 27.1.0).
@@ -59,10 +71,14 @@ shell reshapes the main window through public Qt API only.
 
 ## Merging upstream main
 
+Merge at the end of a piece of work, not in the middle of one:
+
 ```bash
 git remote add upstream https://github.com/FreeCAD/FreeCAD.git   # once
 git fetch upstream
+git switch agentic
 git merge upstream/main
+git fetch . upstream/main:main     # fast-forward the mirror to the same commit; refuses anything else
 # resolve conflicts, which can only be in the files of the table above
 pixi run configure && pixi run build
 build/relWithDebInfo/tests/Agentic_tests_run
@@ -71,4 +87,4 @@ xvfb-run build/relWithDebInfo/bin/FreeCAD -t TestAgenticGui
 python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCAD
 ```
 
-Update the baseline line above after each merge.
+Update the baseline line above after each merge. Push both branches.

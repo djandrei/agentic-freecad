@@ -3,9 +3,9 @@ name: agentic-ci
 
 on:
   push:
-    branches: [main]
+    branches: [agentic]
   pull_request:
-    branches: [main]
+    branches: [agentic]
   workflow_dispatch:
 
 permissions:
