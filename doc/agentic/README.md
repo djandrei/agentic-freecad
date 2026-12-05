@@ -310,6 +310,7 @@ python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCAD
 python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCADCmd
 python3 tests/agentic/http_smoke.py build/relWithDebInfo/bin/FreeCAD
 python3 tests/agentic/token_file_check.py build/relWithDebInfo/bin/FreeCAD
+python3 tests/agentic/startup_failure_check.py build/relWithDebInfo/bin/FreeCAD
 QT_QPA_PLATFORM=offscreen build/relWithDebInfo/bin/FreeCAD tests/agentic/make_tools_reference.py   # regenerates tools.md
 ```
 

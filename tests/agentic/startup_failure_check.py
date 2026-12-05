@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Checks that FreeCAD reports startup failures and exits when nobody can see a dialog.
+
+An agent launch runs FreeCAD on the offscreen Qt platform (or as FreeCADCmd),
+often under a supervisor. A startup message there must reach the terminal and
+the process must exit, instead of waiting on a message box nobody can see:
+
+1. FreeCADCmd with a read-only HOME (and no XDG folders) cannot create its
+   data folder: it exits with 100 and prints the error, without crashing.
+2. FreeCAD on the offscreen platform, same HOME: exits with 100 and prints the
+   error on stderr, instead of waiting on a message box.
+3. FreeCAD --version on the offscreen platform prints the version and exits 0.
+
+    python3 tests/agentic/startup_failure_check.py build/relWithDebInfo/bin/FreeCAD
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+
+TIMEOUT = 60
+
+
+def run(command, home):
+    env = {"PATH": os.environ["PATH"], "HOME": home, "QT_QPA_PLATFORM": "offscreen"}
+    try:
+        result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
+                                env=env, text=True, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"FAIL: {' '.join(command)} did not exit within {TIMEOUT} s")
+    return result
+
+
+def main(binary):
+    cmd = os.path.join(os.path.dirname(binary), "FreeCADCmd")
+    failures = 0
+    with tempfile.TemporaryDirectory() as folder:
+        writable_home = os.path.join(folder, "home")
+        readonly_home = os.path.join(folder, "readonly")
+        os.makedirs(writable_home)
+        os.makedirs(readonly_home)
+        os.chmod(readonly_home, 0o555)
+        try:
+            checks = [
+                ("FreeCADCmd, read-only HOME", [cmd, "-c", "pass"], readonly_home, 100,
+                 "stdout", "Could not create directories"),
+                ("FreeCAD offscreen, read-only HOME", [binary], readonly_home, 100,
+                 "stderr", "Could not create directories"),
+                ("FreeCAD offscreen --version", [binary, "--version"], writable_home, 0,
+                 "stdout", "FreeCAD"),
+            ]
+            for label, command, home, code, stream, text in checks:
+                try:
+                    result = run(command, home)
+                except SystemExit as err:
+                    print(err)
+                    failures += 1
+                    continue
+                output = getattr(result, stream)
+                if result.returncode == code and text in output:
+                    print(f"ok: {label}: exit {code}, {stream} has {text!r}")
+                else:
+                    print(f"FAIL: {label}: exit {result.returncode} (want {code}), "
+                          f"{stream} {'has' if text in output else 'lacks'} {text!r}\n"
+                          f"  stdout: {result.stdout[-300:]!r}\n  stderr: {result.stderr[-300:]!r}")
+                    failures += 1
+        finally:
+            os.chmod(readonly_home, 0o755)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    sys.exit(main(sys.argv[1]))
