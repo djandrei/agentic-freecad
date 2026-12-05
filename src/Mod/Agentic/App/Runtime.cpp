@@ -194,6 +194,11 @@ bool Runtime::start()
         return true;
     }
 
+    // Checked before the cast to quint16, which would turn -1 into 65535.
+    if (cfg.port < 0 || cfg.port > 65535) {
+        Base::Console().error("Agentic: --agent-port must be between 0 and 65535, got {}\n", cfg.port);
+        return false;
+    }
     auto server = std::make_unique<HttpServer>(*proto);
     if (!server->listen(static_cast<quint16>(cfg.port))) {
         Base::Console().error("Agentic: cannot listen on 127.0.0.1:{}\n", cfg.port);

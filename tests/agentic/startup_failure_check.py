@@ -11,8 +11,8 @@ the process must exit, instead of waiting on a message box nobody can see:
 2. FreeCAD on the offscreen platform, same HOME: exits with 100 and prints the
    error on stderr, instead of waiting on a message box.
 3. FreeCAD --version on the offscreen platform prints the version and exits 0.
-4. An agent launch whose HTTP server cannot start (for example
-   a port in use) exits with 1 and says why, with FreeCAD and FreeCADCmd,
+4. An agent launch whose HTTP server cannot start (a port outside 0 to 65535,
+   or a port in use) exits with 1 and says why, with FreeCAD and FreeCADCmd,
    instead of running on without listening.
 5. An agent viewer that exits normally (a startup script calling sys.exit(0))
    exits with 0, without crashing while its main window is destroyed.
@@ -66,6 +66,9 @@ def main(binary):
             ]
             for name, exe in (("FreeCAD", binary), ("FreeCADCmd", cmd)):
                 agent = [exe, "--agent", "--agent-headless", "--agent-port"]
+                for port in ("-1", "70000"):
+                    checks.append((f"{name} --agent-port {port}", agent + [port], writable_home,
+                                   1, "stderr", "--agent-port must be between 0 and 65535"))
                 checks.append((f"{name} with its port in use", agent + [busy_port],
                                writable_home, 1, "stderr", "cannot listen on 127.0.0.1"))
             checks.append(("FreeCAD agent viewer, sys.exit(0)",
