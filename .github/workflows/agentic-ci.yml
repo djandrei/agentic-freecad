@@ -48,11 +48,13 @@ jobs:
       - name: Python tests (GUI under Xvfb)
         run: pixi run xvfb-run -a ${{ env.builddir }}/bin/FreeCAD -t TestAgenticGui
 
-      - name: Python tests (GUI, offscreen platform)
+      # The offscreen platform still takes its OpenGL context from an X server:
+      # without one, captures fail and this suite hangs (doc/agentic/client-setup.md).
+      - name: Python tests (GUI, offscreen platform under Xvfb)
         env:
           QT_QPA_PLATFORM: offscreen
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: pixi run ${{ env.builddir }}/bin/FreeCAD -t TestAgenticGui
+        run: pixi run xvfb-run -a ${{ env.builddir }}/bin/FreeCAD -t TestAgenticGui
 
       - name: stdio end-to-end (FreeCAD)
         env:
@@ -73,13 +75,15 @@ jobs:
       - name: Startup failures exit and are reported
         run: pixi run python3 tests/agentic/startup_failure_check.py ${{ env.builddir }}/bin/FreeCAD
 
+      # The scenario captures views, which need an X server with the FreeCAD
+      # binary; FreeCADCmd has no view tools and runs without one.
       - name: End-to-end scenario (stdio, both binaries; HTTP; viewer)
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          pixi run python3 tests/agentic/e2e.py stdio ${{ env.builddir }}/bin/FreeCAD
+          pixi run xvfb-run -a python3 tests/agentic/e2e.py stdio ${{ env.builddir }}/bin/FreeCAD
           pixi run python3 tests/agentic/e2e.py stdio ${{ env.builddir }}/bin/FreeCADCmd
-          pixi run python3 tests/agentic/e2e.py http ${{ env.builddir }}/bin/FreeCAD
+          pixi run xvfb-run -a python3 tests/agentic/e2e.py http ${{ env.builddir }}/bin/FreeCAD
           pixi run xvfb-run -a python3 tests/agentic/e2e.py viewer ${{ env.builddir }}/bin/FreeCAD
 
       - name: Parity audit is up to date
