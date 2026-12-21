@@ -12,7 +12,7 @@ import unittest
 
 import FreeCAD
 import FreeCADGui
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtWidgets
 
 
 class PythonView:
@@ -44,3 +44,6 @@ class TestMDIView(unittest.TestCase):
             self.assertEqual(view.getTypeId(), "Gui::MDIViewPyWrap")
         finally:
             main_window.removeWindow(view)
+            # removeWindow() only schedules the deletion; the test runner never
+            # returns to the event loop, so deliver it here.
+            QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
