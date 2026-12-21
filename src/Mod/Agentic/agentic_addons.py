@@ -63,7 +63,22 @@ def _local_path(location):
     return location
 
 
+def _refuse_if_network_off(target):
+    """Refuses a download while the `network` capability is switched off.
+
+    The set comes from C++ (Agentic.config()), read once at start from
+    AGENTIC_CAPABILITIES_OFF; os.environ is not read, since python_run can change it.
+    """
+    import Agentic
+
+    if "network" in Agentic.config()["capabilitiesOff"]:
+        raise RuntimeError(
+            f"downloads are switched off (AGENTIC_CAPABILITIES_OFF=network): {target}"
+        )
+
+
 def _fetch(url, limit=MAX_ARCHIVE_BYTES, timeout=60):
+    _refuse_if_network_off(url)
     if urllib.parse.urlparse(url).scheme != "https":
         raise ValueError(f"refusing to download over {urllib.parse.urlparse(url).scheme}: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": "agentic-freecad"})
@@ -300,6 +315,7 @@ def _safe_extract(data, destination):
 
 
 def _git_clone(repository, ref, destination):
+    _refuse_if_network_off(repository)
     git = shutil.which("git")
     if not git:
         raise RuntimeError("git is not installed")

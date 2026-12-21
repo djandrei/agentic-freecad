@@ -134,7 +134,8 @@ void registerDocTools(Protocol& protocol, Runtime& runtime)
         "docs_page",
         "A FreeCAD wiki page as Markdown (from the FreeCAD-documentation repository, the source "
         "the Help module reads), fetched over HTTPS once and cached. Page names use "
-        "underscores: Part_Box, PartDesign_Pad, Sketcher_Workbench, Expressions.",
+        "underscores: Part_Box, PartDesign_Pad, Sketcher_Workbench, Expressions. With the "
+        "`network` capability switched off (see status), only cached pages are served.",
         schema(
             {
                 {"page", prop("string", "Wiki page name.")},
@@ -181,7 +182,8 @@ void registerDocTools(Protocol& protocol, Runtime& runtime)
     protocol.addResourceTemplate({
         "agentic://wiki/{page}",
         "Wiki page",
-        "A FreeCAD wiki page as Markdown (fetched and cached on first read).",
+        "A FreeCAD wiki page as Markdown (fetched and cached on first read; only cached "
+        "pages while the `network` capability is switched off).",
         "text/markdown",
         [](const std::string& uri) {
             const std::string page = uri.substr(std::string("agentic://wiki/").size());

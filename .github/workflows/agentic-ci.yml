@@ -75,6 +75,11 @@ jobs:
       - name: Startup failures exit and are reported
         run: pixi run python3 tests/agentic/startup_failure_check.py ${{ env.builddir }}/bin/FreeCAD
 
+      - name: Capability switches (AGENTIC_CAPABILITIES_OFF)
+        run: |
+          pixi run python3 tests/agentic/capabilities_check.py ${{ env.builddir }}/bin/FreeCADCmd
+          pixi run python3 tests/agentic/capabilities_check.py ${{ env.builddir }}/bin/FreeCAD
+
       # The scenario captures views, which need an X server with the FreeCAD
       # binary; FreeCADCmd has no view tools and runs without one.
       - name: End-to-end scenario (stdio, both binaries; HTTP; viewer)

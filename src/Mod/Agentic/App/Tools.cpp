@@ -43,6 +43,7 @@ json statusValue(const Agentic::Runtime& runtime)
         {"headless", cfg.headless},
         {"project", cfg.project.empty() ? json() : json(cfg.project)},
         {"gui", runtime.guiAvailable()},
+        {"capabilitiesOff", runtime.capabilitiesOff()},
     };
 }
 
@@ -87,8 +88,9 @@ void registerCoreTools(Protocol& protocol, const Runtime& runtime)
 
     protocol.addTool({
         "status",
-        "Report how this server was started: transport, headless flag, project folder "
-        "and whether the GUI layer (views, captures) is available.",
+        "Report how this server was started: transport, headless flag, project folder, "
+        "whether the GUI layer (views, captures) is available and which capabilities are "
+        "switched off (`capabilitiesOff`; with `network` off the download tools are absent).",
         emptyObjectSchema(),
         [&runtime](const json&) -> json { return statusValue(runtime); },
     });

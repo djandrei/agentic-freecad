@@ -75,6 +75,31 @@ QT_QPA_PLATFORM=offscreen FreeCAD --agent --agent-headless --agent-port 7331 \
     --project /work/project --agent-token-file /run/session/token
 ```
 
+## Switching capabilities off
+
+The environment variable `AGENTIC_CAPABILITIES_OFF` turns capabilities off
+for both transports. It is a comma-separated list of names; empty and unknown
+names are ignored. It is read once when FreeCAD starts, and nothing the agent
+can do changes it afterwards: not `project_set`, `preferences_set` or
+`python_run` (which could change `os.environ`, but the server does not read it
+again). `status` and `agentic://status` list the switched-off capabilities in
+`capabilitiesOff`.
+
+- `network`: the tools that download or change where downloads come from
+  (`addon_catalog`, `addon_install`, `addon_registry_add`, `docs_update`) are
+  not registered. They are missing from `tools/list`, and a call gets the usual
+  `Unknown tool` error. `docs_page` and `agentic://wiki/{page}` serve cached
+  pages only and refuse a page that is not cached, or `refresh`. The addon and
+  wiki download helpers refuse as well, so no download path is left. This
+  does not cut the network for `python_run`; the sandbox (below) does that.
+
+`code`, the other name in the hosting contract, is not implemented in this
+build and is ignored.
+
+```bash
+AGENTIC_CAPABILITIES_OFF=network FreeCAD --agent-stdio --project /work/project
+```
+
 ## Without an MCP SDK
 
 `tests/agentic/mcp_client.py` is a small client in the standard library, for

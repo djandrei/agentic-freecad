@@ -38,7 +38,15 @@ Protocol::Protocol() = default;
 void Protocol::addTool(Tool tool)
 {
     const std::string name = tool.name;
+    if (disabledTools.count(name) != 0) {
+        return;
+    }
     tools[name] = std::move(tool);
+}
+
+void Protocol::disableTools(std::set<std::string> names)
+{
+    disabledTools = std::move(names);
 }
 
 void Protocol::addResource(Resource resource)

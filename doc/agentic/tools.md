@@ -154,7 +154,7 @@ A GUI command's documentation: menu text, tooltip, status tip, what's this, shor
 
 ### `docs_page`
 
-A FreeCAD wiki page as Markdown (from the FreeCAD-documentation repository, the source the Help module reads), fetched over HTTPS once and cached. Page names use underscores: Part_Box, PartDesign_Pad, Sketcher_Workbench, Expressions.
+A FreeCAD wiki page as Markdown (from the FreeCAD-documentation repository, the source the Help module reads), fetched over HTTPS once and cached. Page names use underscores: Part_Box, PartDesign_Pad, Sketcher_Workbench, Expressions. With the `network` capability switched off (see status), only cached pages are served.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -642,7 +642,7 @@ Recompute a sketch and report the solver's diagnosis and the sketch's status.
 
 ### `status`
 
-Report how this server was started: transport, headless flag, project folder and whether the GUI layer (views, captures) is available.
+Report how this server was started: transport, headless flag, project folder, whether the GUI layer (views, captures) is available and which capabilities are switched off (`capabilitiesOff`; with `network` off the download tools are absent).
 
 No arguments.
 
@@ -735,7 +735,7 @@ No arguments.
 | `agentic://project/log` | Message log | application/json | The last 500 console messages FreeCAD printed, as JSON. |
 | `agentic://status` | Server status | application/json | How this server was started and which tool groups are available. |
 | `agentic://docs/api/{name}` | API reference entry | application/json | A class, function or member of FreeCAD's Python API as JSON (see docs_api). |
-| `agentic://wiki/{page}` | Wiki page | text/markdown | A FreeCAD wiki page as Markdown (fetched and cached on first read). |
+| `agentic://wiki/{page}` | Wiki page | text/markdown | A FreeCAD wiki page as Markdown (fetched and cached on first read; only cached pages while the `network` capability is switched off). |
 
 ## Prompts
 

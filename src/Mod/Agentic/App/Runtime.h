@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -35,6 +36,9 @@ public:
     static Runtime& instance();
 
     const AgentConfig& config() const;
+    /// The capabilities switched off by AGENTIC_CAPABILITIES_OFF, read once
+    /// when the runtime is created and fixed for the process.
+    const std::vector<std::string>& capabilitiesOff() const;
     Protocol& protocol();
     MessageLog& messages();
     SessionManager& sessions();
@@ -77,6 +81,7 @@ private:
     ~Runtime();
 
     AgentConfig cfg;
+    std::vector<std::string> capsOff;
     ObserverList observerList;
     std::unique_ptr<MessageLog> messageLog;
     std::unique_ptr<SessionManager> sessionManager;

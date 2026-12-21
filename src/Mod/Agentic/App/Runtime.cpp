@@ -2,8 +2,12 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <system_error>
 
 #include <Base/Console.h>
@@ -77,6 +81,55 @@ bool writeTokenFile(const std::filesystem::path& path, const std::string& token)
     return true;
 }
 
+/// The tools the `network` switch removes: every tool that downloads or
+/// changes where downloads come from. A new downloading tool goes here.
+const std::set<std::string> networkTools {
+    "addon_catalog",
+    "addon_install",
+    "addon_registry_add",
+    "docs_update",
+};
+
+std::string trimmed(const std::string& text)
+{
+    std::size_t begin = 0;
+    std::size_t end = text.size();
+    while (begin < end && std::isspace(static_cast<unsigned char>(text[begin]))) {
+        ++begin;
+    }
+    while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1]))) {
+        --end;
+    }
+    return text.substr(begin, end - begin);
+}
+
+/// Parses AGENTIC_CAPABILITIES_OFF, a comma-separated list of capability names
+/// (hosting contract H-11). Empty and unknown names are ignored. Only `network`
+/// is implemented; `code`, which the contract also names, is ignored too, so
+/// the status never reports a switch this build does not apply.
+std::vector<std::string> capabilitiesFromEnvironment()
+{
+    std::vector<std::string> off;
+    const char* value = std::getenv("AGENTIC_CAPABILITIES_OFF");
+    if (!value) {
+        return off;
+    }
+    const std::string list(value);
+    std::size_t start = 0;
+    while (start <= list.size()) {
+        std::size_t comma = list.find(',', start);
+        if (comma == std::string::npos) {
+            comma = list.size();
+        }
+        const std::string name = trimmed(list.substr(start, comma - start));
+        if (name == "network" && std::find(off.begin(), off.end(), name) == off.end()) {
+            off.push_back(name);
+        }
+        start = comma + 1;
+    }
+    return off;
+}
+
 }  // namespace
 
 Runtime& Runtime::instance()
@@ -90,11 +143,18 @@ Runtime& Runtime::instance()
 
 Runtime::Runtime()
     : cfg(AgentConfig::fromApplication())
+    , capsOff(capabilitiesFromEnvironment())
     , messageLog(std::make_unique<MessageLog>())
     , sessionManager(std::make_unique<SessionManager>(observerList, *messageLog, *this))
     , proto(std::make_unique<Protocol>())
 {
     Base::Console().attachObserver(messageLog.get());
+
+    // Before any registration: the GUI part registers its tools later, through
+    // the same addTool(), so they are filtered as well.
+    if (std::find(capsOff.begin(), capsOff.end(), "network") != capsOff.end()) {
+        proto->disableTools(networkTools);
+    }
 
     registerCoreTools(*proto, *this);
     registerCoreResources(*proto, *this);
@@ -136,6 +196,11 @@ Runtime::~Runtime() = default;
 const AgentConfig& Runtime::config() const
 {
     return cfg;
+}
+
+const std::vector<std::string>& Runtime::capabilitiesOff() const
+{
+    return capsOff;
 }
 
 Protocol& Runtime::protocol()

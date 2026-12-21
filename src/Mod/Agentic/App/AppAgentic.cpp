@@ -28,7 +28,8 @@ public:
         add_varargs_method(
             "config",
             &Module::config,
-            "config() -> dict: the agent-mode settings taken from the command line"
+            "config() -> dict: the agent-mode settings taken from the command line, and "
+            "the capabilities switched off (capabilitiesOff)"
         );
         add_varargs_method(
             "handleRequest",
@@ -76,6 +77,11 @@ private:
         dict.setItem("project", Py::String(cfg.project));
         dict.setItem("gui", Py::Boolean(Runtime::instance().guiAvailable()));
         dict.setItem("url", Py::String(Runtime::instance().httpUrl()));
+        Py::List off;
+        for (const std::string& name : Runtime::instance().capabilitiesOff()) {
+            off.append(Py::String(name));
+        }
+        dict.setItem("capabilitiesOff", off);
         return dict;
     }
 

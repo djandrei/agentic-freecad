@@ -4,6 +4,7 @@
 
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -81,6 +82,7 @@ public:
 
     Protocol();
 
+    /// Adds a tool, unless its name was disabled with disableTools().
     void addTool(Tool tool);
     void addResource(Resource resource);
     void addResourceTemplate(ResourceTemplate resourceTemplate);
@@ -89,6 +91,11 @@ public:
     const std::map<std::string, Tool>& toolList() const;
 
     void setInstructions(std::string text);
+
+    /// Tools that addTool() leaves out from now on, whenever they are registered
+    /// (the capability switches, AGENTIC_CAPABILITIES_OFF). A left-out tool is
+    /// missing from tools/list and a call gets the usual "Unknown tool" error.
+    void disableTools(std::set<std::string> names);
 
     /// Called before a tool handler runs and after it returned or threw.
     void setToolHooks(ToolStartHook start, ToolFinishHook finish);
@@ -122,6 +129,7 @@ private:
     static nlohmann::json error(const nlohmann::json& id, int code, const std::string& message);
 
     std::map<std::string, Tool> tools;
+    std::set<std::string> disabledTools;
     std::map<std::string, Resource> resources;
     std::vector<ResourceTemplate> templates;
     std::map<std::string, Prompt> prompts;
