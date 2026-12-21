@@ -294,7 +294,9 @@ Py::Object View3DInventorViewerPy::getattr(const char* attr)
                     reinterpret_cast<void (*)()>(method_keyword_ext_handler)
                 );
             }
-            else {
+            else if (op->m_ml->ml_flags & METH_VARARGS) {
+                // METH_NOARGS methods (isSpinning) are called with a null args
+                // tuple and use another PyCXX handler: leave them alone.
                 if (!pycxx_handler) {
                     pycxx_handler = op->m_ml->ml_meth;
                 }
