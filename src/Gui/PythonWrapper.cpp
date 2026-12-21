@@ -796,6 +796,16 @@ Py::Object PythonWrapper::fromQWidget(QWidget* widget, const char* className)
         type = getPyTypeObjectForPySideTypeName(wrapperName);
     }
     if (type) {
+        // A wrapper of a destroyed widget is only marked invalid; while Python
+        // still references it, shiboken keeps it registered under the old
+        // address, and newObject() hands it out again for a new widget that
+        // reuses that address. Release it so that a fresh wrapper is made.
+        auto& bindings = Shiboken::BindingManager::instance();
+        if (SbkObject* existing = bindings.retrieveWrapper(widget)) {
+            if (!Shiboken::Object::isValid(existing, false)) {
+                bindings.releaseWrapper(existing);
+            }
+        }
         PyObject* pyobj = Shiboken::Object::newObject(type, widget, false, false, wrapperName);
         WrapperManager::instance().addQObject(widget, pyobj);
         return Py::asObject(pyobj);
