@@ -335,6 +335,8 @@ class TestRubberbandSelection(unittest.TestCase):
         except ImportError as exc:
             raise unittest.SkipTest("Draft GUI tools are unavailable in this build") from exc
 
+        # Left active, Draft draws its grid in every new 3D view of later tests.
+        self.addCleanup(FreeCADGui.activateWorkbench, FreeCADGui.activeWorkbench().name())
         FreeCADGui.activateWorkbench("DraftWorkbench")
         FreeCADGui.ActiveDocument = FreeCADGui.getDocument(self.doc.Name)
         self.view = FreeCADGui.ActiveDocument.ActiveView
