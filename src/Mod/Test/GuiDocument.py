@@ -382,6 +382,11 @@ class TestGuiDocument(unittest.TestCase):
             def closeEditor():
                 text_edit.document().setModified(False)
                 main_window.removeWindow(editor)
+                # removeWindow only schedules the deletion; the test runner never
+                # returns to the main event loop, so destroy the editor now. Left
+                # alive, its timestamp timer finds the macro deleted with temp_dir
+                # and opens a modal "Reload it?" box that blocks later GUI tests.
+                QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
             self.addCleanup(closeEditor)
 
