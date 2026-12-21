@@ -493,6 +493,10 @@ class AddonWorkbenchTest(unittest.TestCase):
         call("addon_registry_add", location=make_addon_registry(os.path.realpath(self.tmp.name)))
 
     def test_installed_workbench_appears(self):
+        # In a full "FreeCAD -t 0" run TestAgenticApp's addon tests install Demo
+        # first, and its InitGui.py registers DemoWorkbench; start without it.
+        if "DemoWorkbench" in FreeCADGui.listWorkbenches():
+            FreeCADGui.removeWorkbench("DemoWorkbench")
         installed = call("addon_install", id="Demo", force=True)
         self.assertIn(installed["loaded"]["initGui"], ("ok", None))
         names = [w["name"] for w in call("workbench_list")["workbenches"]]

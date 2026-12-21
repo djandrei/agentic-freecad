@@ -272,7 +272,11 @@ class DocumentToolsTest(unittest.TestCase):
         self.assertAlmostEqual(length["value"]["value"], 20.0)
         self.assertEqual(info["shape"]["shape"], "Solid")
         self.assertAlmostEqual(info["shape"]["volume"], 1000.0)
-        self.assertNotIn("view", info)  # the console binary has no GUI layer
+        # The console binary has no GUI layer; the GUI binary (FreeCAD -t) has.
+        if FreeCAD.GuiUp:
+            self.assertIn("view", info)
+        else:
+            self.assertNotIn("view", info)
 
         changed = call(
             "object_set",
@@ -294,8 +298,11 @@ class DocumentToolsTest(unittest.TestCase):
 
         with self.assertRaises(RuntimeError):
             call("object_set", object="MyBox", properties={"NoSuchProperty": 1})
-        with self.assertRaises(RuntimeError):
+        if FreeCAD.GuiUp:
             call("object_set", object="MyBox", view={"Transparency": 50})
+        else:
+            with self.assertRaises(RuntimeError):  # no view properties without the GUI layer
+                call("object_set", object="MyBox", view={"Transparency": 50})
 
         kinds = [c["kind"] for c in call("changes_get")["changes"]]
         self.assertIn("object", kinds)
@@ -915,9 +922,11 @@ class DocToolsTest(unittest.TestCase):
         self.assertEqual(wiki["results"][0]["id"], "Agentic_Test_Page")
         self.assertIn("zorblax", wiki["results"][0]["snippet"])
         self.assertEqual(call("docs_search", query="zorblax nothingelse")["results"], [])
-        self.assertIn(
-            "GUI commands are not searched", " ".join(call("docs_search", query="box")["notes"])
-        )
+        notes = " ".join(call("docs_search", query="box")["notes"])
+        if FreeCAD.GuiUp:
+            self.assertNotIn("GUI commands are not searched", notes)
+        else:
+            self.assertIn("GUI commands are not searched", notes)
         with self.assertRaises(RuntimeError):
             call("docs_search", query="!")
 
@@ -931,7 +940,10 @@ class DocToolsTest(unittest.TestCase):
         status = call("docs_status")
         self.assertEqual(status["wiki"]["pages"], 1)
         self.assertGreater(status["api"]["classes"], 200)
-        self.assertIsNone(status["commands"])
+        if FreeCAD.GuiUp:
+            self.assertIsNotNone(status["commands"])
+        else:
+            self.assertIsNone(status["commands"])
 
         templates = rpc("resources/templates/list")["result"]["resourceTemplates"]
         self.assertEqual(
