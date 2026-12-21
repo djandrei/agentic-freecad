@@ -29,8 +29,21 @@ class TestSelectionVisual(unittest.TestCase):
 
     _COLOR_DELTA_MIN = 0.15
     _COLOR_DELTA_RESTORE_MAX = 0.05
+    _VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+    # The code defaults (green selection, yellow preselection). Preference packs
+    # such as "FreeCAD Light", applied to a new profile, use two close blues that
+    # the colour checks cannot tell apart, so the test sets its own.
+    _OVERLAY_COLORS = {"SelectionColor": 0x1CAD1CFF, "HighlightColor": 0xE1E114FF}
 
     def setUp(self):
+        params = FreeCAD.ParamGet(self._VIEW_PARAMS)
+        self._saved_colors = {
+            name: (params.GetUnsigned(name) if name in params.GetUnsigneds() else None)
+            for name in self._OVERLAY_COLORS
+        }
+        for name, value in self._OVERLAY_COLORS.items():
+            params.SetUnsigned(name, value)
+
         self.doc = FreeCAD.newDocument("TestSelectionVisual")
         FreeCADGui.ActiveDocument = FreeCADGui.getDocument(self.doc.Name)
         self.view = FreeCADGui.ActiveDocument.ActiveView
@@ -54,6 +67,13 @@ class TestSelectionVisual(unittest.TestCase):
 
         if FreeCAD.getDocument(self.doc.Name):
             FreeCAD.closeDocument(self.doc.Name)
+
+        params = FreeCAD.ParamGet(self._VIEW_PARAMS)
+        for name, value in self._saved_colors.items():
+            if value is None:
+                params.RemUnsigned(name)
+            else:
+                params.SetUnsigned(name, value)
 
     def test_preselection_overrides_selection_overlay(self):
         plane = self._create_test_plane()
