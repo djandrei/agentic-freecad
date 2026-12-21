@@ -25,6 +25,7 @@
 
 import FreeCAD, FreeCADGui, os, unittest
 import tempfile
+import time
 
 from PySide import QtWidgets, QtCore
 from PySide.QtWidgets import QApplication
@@ -146,6 +147,13 @@ class TestNavigationStyle(unittest.TestCase):
 
         navigation.setOrientationLocked(False)
         self.View.setCameraOrientation(target)
+        # With navigation animations on (the default) the camera turns over the
+        # following event-loop iterations, not within the call.
+        deadline = time.monotonic() + 5.0
+        while (
+            self.View.getCameraOrientation().isSame(initial, 1e-6) and time.monotonic() < deadline
+        ):
+            QApplication.processEvents()
         self.assertFalse(self.View.getCameraOrientation().isSame(initial, 1e-6))
 
     def testOrientationLockAllowsTranslationOnlyViewPosition(self):
