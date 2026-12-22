@@ -130,7 +130,7 @@ GUI commands with menu text, tooltip, shortcut and whether each is active for th
 
 ### `command_run`
 
-Run a GUI command as its toolbar button would, against the current selection and active document. Returns the Python the command recorded, the objects it created, changed or deleted, the task panel it opened (drive it with task_get, task_set, task_accept, task_reject), modal dialogs that were auto-answered, and the console messages. Fails when the command is not active, and for macro commands while code is switched off (AGENTIC_CAPABILITIES_OFF).
+Run a GUI command as its toolbar button would, against the current selection and active document. Returns the Python the command recorded, the objects it created, changed or deleted, the task panel it opened (drive it with task_get, task_set, task_accept, task_reject), modal dialogs that were auto-answered, and the console messages. Fails when the command is not active; while capabilities are switched off (AGENTIC_CAPABILITIES_OFF), fails for the Addon Manager commands (network) and for macro and Python package commands (code).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|

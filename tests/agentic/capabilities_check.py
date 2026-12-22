@@ -20,14 +20,15 @@ as its Python proxy.
 2. `network, foo,,`: the download tools are missing and a call gets
    "Unknown tool"; every other tool is still listed; status and
    agentic://status report ["network"]; project_set and preferences_set on the
-   registries do not bring a tool back; docs_page and agentic://wiki/{page}
+   registries do not bring a tool back; command_run (GUI) refuses the Addon
+   Manager commands, even with its first-run warning marked read; docs_page and agentic://wiki/{page}
    serve a cached page but refuse an uncached page and a refresh; the Python
    download helpers refuse even after python_run clears the variable.
 3. `code, foo`: python_run and python_reset are missing and a call gets
    "Unknown tool"; every other tool is still listed; status reports ["code"];
    the project's addon is not loaded, at start or by project_open, which says
    `notLoaded`; import refuses a macro; command_run (GUI) refuses the macro
-   commands; opening the saved document does not import its proxy's module;
+   commands and the Python package manager; opening the saved document does not import its proxy's module;
    project_open refuses the user Macro folder and a folder containing
    FreeCAD's user data folder, so nothing can be planted where Python imports
    from; preferences_set refuses Macro/MacroPath, which FreeCAD puts on sys.path
@@ -182,6 +183,13 @@ def check_network(binary, folder, baseline):
                 value="https://example.invalid/user.json")
         assert set(fc.tools()) == tools, "project_set or preferences_set changed the tool list"
 
+        # The Addon Manager would download its catalogue (GUI only).
+        if "command_run" in tools:
+            fc.call("preferences_set", path="BaseApp/Preferences/Addons", key="readWarning2022",
+                    value=True)
+            for command in ("Std_AddonMgr", "Std_AddonMgrPip"):
+                expect_error("network is switched off", fc.call, "command_run", name=command)
+
         # The wiki serves its cache only.
         page = fc.call("docs_page", page=CACHED_PAGE)
         assert page["fetched"] is False and "zorblax" in page["content"], page
@@ -233,7 +241,8 @@ def check_code(binary, folder, baseline, macro_dir):
 
         expect_error(CODE_REFUSED, fc.call, "import", path="capcheck.FCMacro")
         if "command_run" in tools:
-            for command in ("Std_DlgMacroExecute", "Std_DlgMacroExecuteDirect", "Std_RecentMacros"):
+            for command in ("Std_DlgMacroExecute", "Std_DlgMacroExecuteDirect", "Std_RecentMacros",
+                            "Std_AddonMgrPip"):
                 expect_error(CODE_REFUSED, fc.call, "command_run", name=command)
 
         # No project where Python imports from: inside it, or containing it.

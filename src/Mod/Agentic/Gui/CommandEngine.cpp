@@ -40,6 +40,21 @@ const std::set<std::string> macroCommands {
     "Std_RecentMacros",
 };
 
+/// The Addon Manager commands, refused while the `network` capability is
+/// switched off: Std_AddonMgr downloads the addon catalogue as soon as it opens
+/// (once its first-run warning is marked read, a preference anyone can set),
+/// and Std_AddonMgrPip installs Python packages with pip.
+const std::set<std::string> downloadCommands {
+    "Std_AddonMgr",
+    "Std_AddonMgrPip",
+};
+
+/// Std_AddonMgrPip is also refused while `code` is switched off: a package that
+/// pip installs runs its own code.
+const std::set<std::string> packageCommands {
+    "Std_AddonMgrPip",
+};
+
 }  // namespace
 
 CommandEngine::CommandEngine(Runtime& runtime)
@@ -61,11 +76,24 @@ json CommandEngine::run(const std::string& name)
 {
     Gui::CommandManager& manager = Gui::Application::Instance->commandManager();
     const auto& off = runtime.capabilitiesOff();
+    if (std::find(off.begin(), off.end(), "network") != off.end()
+        && downloadCommands.count(name) != 0) {
+        throw std::runtime_error(
+            name + " downloads, and network is switched off (AGENTIC_CAPABILITIES_OFF=network)"
+        );
+    }
     if (std::find(off.begin(), off.end(), "code") != off.end()) {
         Gui::Command* command = manager.getCommandByName(name.c_str());
         if (macroCommands.count(name) != 0 || dynamic_cast<Gui::MacroCommand*>(command)) {
             throw std::runtime_error(
                 name + " runs macros, and code is switched off (AGENTIC_CAPABILITIES_OFF=code)"
+            );
+        }
+        if (packageCommands.count(name) != 0) {
+            throw std::runtime_error(
+                name
+                + " installs Python packages, and code is switched off "
+                  "(AGENTIC_CAPABILITIES_OFF=code)"
             );
         }
     }

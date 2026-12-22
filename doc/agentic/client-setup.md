@@ -90,7 +90,8 @@ again). `status` and `agentic://status` list the switched-off capabilities in
   not registered. They are missing from `tools/list`, and a call gets the usual
   `Unknown tool` error. `docs_page` and `agentic://wiki/{page}` serve cached
   pages only and refuse a page that is not cached, or `refresh`. The addon and
-  wiki download helpers refuse as well, so no download path is left. This
+  wiki download helpers refuse as well, and `command_run` refuses the Addon
+  Manager (`Std_AddonMgr`, `Std_AddonMgrPip`), so no download path is left. This
   does not cut the network for `python_run`; the sandbox (below) does that.
 
 - `code`: the paths that run Python the agent or a project supplies are
@@ -100,7 +101,8 @@ again). `status` and `agentic://status` list the switched-off capabilities in
   installs without loading. `import` refuses macros (`.py`, `.FCMacro`,
   `.FCScript`), and `command_run` refuses the macro commands
   (`Std_DlgMacroExecute`, `Std_DlgMacroExecuteDirect`, `Std_DlgMacroRecord`,
-  `Std_MacroAttachDebugger`, `Std_RecentMacros` and macros bound to commands).
+  `Std_MacroAttachDebugger`, `Std_RecentMacros` and macros bound to commands)
+  and the Python package manager (`Std_AddonMgrPip`).
   `project_open` and `--project` refuse a folder that is, lies inside or
   contains a folder Python imports code from (`sys.path`, FreeCAD's module and
   macro folders, FreeCAD's user data folder). The file tools write only inside
