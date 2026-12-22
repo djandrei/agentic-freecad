@@ -7,6 +7,8 @@ on:
   pull_request:
     branches: [agentic]
   workflow_dispatch:
+  # Called by agentic-release.yml before a release is published.
+  workflow_call:
 
 permissions:
   contents: read
@@ -90,6 +92,16 @@ jobs:
           pixi run python3 tests/agentic/e2e.py stdio ${{ env.builddir }}/bin/FreeCADCmd
           pixi run xvfb-run -a python3 tests/agentic/e2e.py http ${{ env.builddir }}/bin/FreeCAD
           pixi run xvfb-run -a python3 tests/agentic/e2e.py viewer ${{ env.builddir }}/bin/FreeCAD
+
+      # With an openscad binary installed the OpenSCAD workbench lists four more
+      # commands (OpenSCAD_AddOpenSCADElement, _MeshBoolean, _Hull, _Minkowski);
+      # parity.md is generated with one.
+      - name: Install OpenSCAD for the parity audit
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openscad
 
       - name: Parity audit is up to date
         env:

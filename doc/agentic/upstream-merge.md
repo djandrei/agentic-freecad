@@ -29,6 +29,8 @@ Forked from FreeCAD `main` at commit `487bcfa1e0` (2026-11-07, version 27.1.0).
 | `tests/agentic/` | end-to-end clients run against a built binary |
 | `doc/agentic/` | this documentation |
 | `.github/workflows/agentic-ci.yml` | the fork's own CI |
+| `.github/workflows/agentic-release.yml` | the fork's releases: a pushed `agentic-YYYY.MM.N` tag publishes the source tarball and the AppImage |
+| `package/agentic/` | the release scripts `agentic-release.yml` runs (they also run locally); the AppImage follows upstream's `package/bundle/linux/create_bundle.sh`, which they do not change |
 
 ## Upstream files edited
 

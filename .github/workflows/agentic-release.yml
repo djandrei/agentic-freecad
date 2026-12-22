@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+name: Agentic release
+
+# Pushing a tag agentic-YYYY.MM.N publishes a GitHub release of that tag with
+# the full source tarball, the x86_64 AppImage and SHA256SUMS, after the fork
+# CI and the tests of the AppImage pass. The tag must be on agentic, and the
+# release notes must be in doc/agentic/releases/<tag>.md.
+#
+# Started by hand (Actions > Agentic release > Run workflow), it builds and
+# tests the chosen branch with the given version and never publishes: a dry
+# run. The files are kept as workflow artifacts either way.
+#
+# The AppImage is built from the source tarball alone, so building it also
+# proves that the tarball builds without git. Scripts: package/agentic/*.sh
+# (they also run locally).
+
+on:
+  push:
+    tags:
+      - 'agentic-*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build as, YYYY.MM.N (dry run: nothing is published)'
+        required: true
+
+concurrency:
+  group: agentic-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag, the notes and existing releases
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            TAG="$REF_NAME"
+            if [[ ! "$TAG" =~ ^agentic-([0-9]{4}\.[0-9]{2}\.[0-9]+)$ ]]; then
+              echo "::error::Tag $TAG is not agentic-YYYY.MM.N"
+              exit 1
+            fi
+            VERSION="${BASH_REMATCH[1]}"
+            if ! git merge-base --is-ancestor "$TAG^{commit}" origin/agentic; then
+              echo "::error::Tag $TAG is not on the agentic branch"
+              exit 1
+            fi
+            if [ ! -f "doc/agentic/releases/$TAG.md" ]; then
+              echo "::error::Release notes doc/agentic/releases/$TAG.md are missing"
+              exit 1
+            fi
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "::error::A release $TAG already exists; it is not replaced"
+              exit 1
+            fi
+            PUBLISH=true
+          else
+            VERSION="$INPUT_VERSION"
+            if [[ ! "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]+$ ]]; then
+              echo "::error::Version $VERSION is not YYYY.MM.N"
+              exit 1
+            fi
+            PUBLISH=false
+          fi
+          echo "version=$VERSION, publish=$PUBLISH"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/agentic-ci.yml
+
+  source:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Build the source tarball
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: package/agentic/release-source.sh "$VERSION" dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  appimage:
+    needs: [check, source]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      # The pixi environment, the build and the AppDir take about 20 GB.
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@90e01b21170618765a73370fcc3abbd1684a7793 # v5
+        with:
+          remove-android: 'true'
+          remove-cached-tools: 'true'
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source
+          path: dist
+
+      # pixi itself only: the environment is installed inside the unpacked tarball.
+      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        with:
+          pixi-version: v0.84.1
+          run-install: false
+
+      - name: Install the build and test tools
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext xvfb
+
+      - name: Build the AppImage from the source tarball
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: package/agentic/release-appimage.sh "dist/agentic-freecad-$VERSION-src.tar.gz" "$VERSION" appimage
+
+      - name: Test the AppImage on Ubuntu 24.04
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: package/agentic/release-test-appimage.sh "appimage/agentic-freecad-$VERSION-x86_64.AppImage" "$VERSION"
+
+      - name: Test the AppImage on Fedora
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        # OpenGL, fontconfig and the X client libraries come from the system, as
+        # for every AppImage: a desktop has them, the bare image not.
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -e VERSION fedora:latest bash -c '
+            set -euo pipefail
+            dnf install -y -q python3 xorg-x11-server-Xvfb xorg-x11-xauth which mesa-dri-drivers \
+              mesa-libGL mesa-libEGL libglvnd-opengl fontconfig
+            /src/package/agentic/release-test-appimage.sh "/src/appimage/agentic-freecad-$VERSION-x86_64.AppImage" "$VERSION"'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: appimage
+          path: appimage/*.AppImage
+          if-no-files-found: error
+
+  publish:
+    needs: [check, tests, source, appimage]
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the GitHub release
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -- *.tar.gz *.AppImage > SHA256SUMS && cat SHA256SUMS)
+          gh release create "$TAG" --verify-tag --latest \
+            --title "agentic-freecad $VERSION" \
+            --notes-file "doc/agentic/releases/$TAG.md" \
+            dist/*.tar.gz dist/*.AppImage dist/SHA256SUMS

@@ -274,6 +274,13 @@ The HTTP transport, projects, files, documents, Python execution, views,
 captures, export, addons and documentation tools follow in the stages of
 `PLAN.md`.
 
+## Releases
+
+Releases are published on GitHub with a Linux x86_64 AppImage and the full
+source tarball. `releases/` holds the notes of each release
+(`agentic-YYYY.MM.N.md`); pushing the tag of that name publishes the release
+(`.github/workflows/agentic-release.yml`, scripts in `package/agentic/`).
+
 ## Running
 
 ```bash
