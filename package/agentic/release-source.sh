@@ -12,7 +12,8 @@
 # Usage: package/agentic/release-source.sh VERSION OUTDIR
 # Run it from a clean checkout of the release commit with submodules
 # initialized (git submodule update --init --recursive). The tarball is
-# reproducible: file order, owners and timestamps come from the commit.
+# reproducible: file order, owners and timestamps come from the commit, and
+# the permissions do not depend on the umask of the checkout.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -84,11 +85,12 @@ text += '#define FCRepositoryBranch "agentic"\n'
 open(out, "w").write(text)
 PY
 
-# Tracked files (symlinks kept as links), then the generated files.
+# Tracked files (symlinks kept as links), then the generated files. The S flag
+# keeps --transform from adding the top folder to symlink targets as well.
 git ls-files -z --recurse-submodules > "$STAGE/files"
-TAR_FLAGS=(--sort=name --mtime="$MTIME" --owner=0 --group=0 --numeric-owner --no-recursion)
-tar -cf "$STAGE/src.tar" "${TAR_FLAGS[@]}" --transform "s,^,${NAME}/," --null -T "$STAGE/files"
-tar -rf "$STAGE/src.tar" "${TAR_FLAGS[@]}" -C "$STAGE" --transform "s,^,${NAME}/," \
+TAR_FLAGS=(--sort=name --mode=go=u-w --mtime="$MTIME" --owner=0 --group=0 --numeric-owner --no-recursion)
+tar -cf "$STAGE/src.tar" "${TAR_FLAGS[@]}" --transform "s,^,${NAME}/,S" --null -T "$STAGE/files"
+tar -rf "$STAGE/src.tar" "${TAR_FLAGS[@]}" -C "$STAGE" --transform "s,^,${NAME}/,S" \
   VERSION.txt COMMIT.txt src/Build/Version.h
 gzip -n -9 < "$STAGE/src.tar" > "$OUTDIR/${NAME}-src.tar.gz"
 
