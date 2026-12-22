@@ -2,6 +2,8 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+#include <set>
 #include <vector>
 
 #include <Gui/Application.h>
@@ -24,6 +26,22 @@ using json = nlohmann::json;
 namespace Agentic
 {
 
+namespace
+{
+
+/// The commands that run, record or debug macros, refused while the `code`
+/// capability is switched off. Macros bound to commands (Gui::MacroCommand,
+/// Std_Macro_N) are refused by their type.
+const std::set<std::string> macroCommands {
+    "Std_DlgMacroExecute",
+    "Std_DlgMacroExecuteDirect",
+    "Std_DlgMacroRecord",
+    "Std_MacroAttachDebugger",
+    "Std_RecentMacros",
+};
+
+}  // namespace
+
 CommandEngine::CommandEngine(Runtime& runtime)
     : runtime(runtime)
 {}
@@ -42,6 +60,15 @@ bool CommandEngine::isActive(const std::string& name)
 json CommandEngine::run(const std::string& name)
 {
     Gui::CommandManager& manager = Gui::Application::Instance->commandManager();
+    const auto& off = runtime.capabilitiesOff();
+    if (std::find(off.begin(), off.end(), "code") != off.end()) {
+        Gui::Command* command = manager.getCommandByName(name.c_str());
+        if (macroCommands.count(name) != 0 || dynamic_cast<Gui::MacroCommand*>(command)) {
+            throw std::runtime_error(
+                name + " runs macros, and code is switched off (AGENTIC_CAPABILITIES_OFF=code)"
+            );
+        }
+    }
     if (!isActive(name)) {
         throw std::runtime_error(
             name

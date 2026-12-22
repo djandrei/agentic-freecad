@@ -341,10 +341,23 @@ def _modules(kind, extension):
     return modules
 
 
+# The macro types the GUI registers as importers (Gui/FreeCADGuiInit.py): importing
+# one runs it.
+MACRO_EXTENSIONS = ("py", "fcmacro", "fcscript")
+
+
 def import_file(payload):
     args = json.loads(payload)
     path = args["path"]
     extension = os.path.splitext(path)[1].lstrip(".").lower()
+    if extension in MACRO_EXTENSIONS:
+        import Agentic
+
+        if "code" in Agentic.config()["capabilitiesOff"]:
+            raise ValueError(
+                f"importing a macro (.{extension}) runs it, and code is switched off "
+                "(AGENTIC_CAPABILITIES_OFF=code)"
+            )
     modules = _modules("import", extension)
     if not modules:
         raise ValueError(f"no importer is registered for .{extension}")

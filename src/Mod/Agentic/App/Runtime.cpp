@@ -90,6 +90,14 @@ const std::set<std::string> networkTools {
     "docs_update",
 };
 
+/// The tools the `code` switch removes: every tool that runs Python the agent
+/// supplies. Add-on loading, macro import and macro commands are refused where
+/// they happen (agentic_addons.py, agentic_shapes.py, Gui/CommandEngine.cpp).
+const std::set<std::string> codeTools {
+    "python_run",
+    "python_reset",
+};
+
 std::string trimmed(const std::string& text)
 {
     std::size_t begin = 0;
@@ -104,9 +112,8 @@ std::string trimmed(const std::string& text)
 }
 
 /// Parses AGENTIC_CAPABILITIES_OFF, a comma-separated list of capability names
-/// (hosting contract H-11). Empty and unknown names are ignored. Only `network`
-/// is implemented; `code`, which the contract also names, is ignored too, so
-/// the status never reports a switch this build does not apply.
+/// (hosting contract H-11). Empty and unknown names are ignored; the known
+/// names are `network` and `code`.
 std::vector<std::string> capabilitiesFromEnvironment()
 {
     std::vector<std::string> off;
@@ -122,7 +129,8 @@ std::vector<std::string> capabilitiesFromEnvironment()
             comma = list.size();
         }
         const std::string name = trimmed(list.substr(start, comma - start));
-        if (name == "network" && std::find(off.begin(), off.end(), name) == off.end()) {
+        if ((name == "network" || name == "code")
+            && std::find(off.begin(), off.end(), name) == off.end()) {
             off.push_back(name);
         }
         start = comma + 1;
@@ -154,6 +162,9 @@ Runtime::Runtime()
     // the same addTool(), so they are filtered as well.
     if (std::find(capsOff.begin(), capsOff.end(), "network") != capsOff.end()) {
         proto->disableTools(networkTools);
+    }
+    if (std::find(capsOff.begin(), capsOff.end(), "code") != capsOff.end()) {
+        proto->disableTools(codeTools);
     }
 
     registerCoreTools(*proto, *this);

@@ -92,7 +92,7 @@ public:
 
     void setInstructions(std::string text);
 
-    /// Tools that addTool() leaves out from now on, whenever they are registered
+    /// Adds tools that addTool() leaves out from now on, whenever they are registered
     /// (the capability switches, AGENTIC_CAPABILITIES_OFF). A left-out tool is
     /// missing from tools/list and a call gets the usual "Unknown tool" error.
     void disableTools(std::set<std::string> names);

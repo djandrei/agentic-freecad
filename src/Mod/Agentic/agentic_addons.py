@@ -366,7 +366,21 @@ def _read_package(path):
 
 
 def _load_addon(path, gui):
-    """Loads an addon into this session as FreeCAD's startup does for a Mod folder."""
+    """Loads an addon into this session as FreeCAD's startup does for a Mod folder.
+
+    While the `code` capability is switched off (Agentic.config(), set once at start
+    from AGENTIC_CAPABILITIES_OFF) nothing is loaded and the report says why.
+    """
+    import Agentic
+
+    if "code" in Agentic.config()["capabilitiesOff"]:
+        return {
+            "path": path,
+            "init": None,
+            "initGui": None,
+            "workbenches": [],
+            "notLoaded": "add-on code is switched off (AGENTIC_CAPABILITIES_OFF=code)",
+        }
     report = _loaded.get(path)
     if report is not None:
         return report

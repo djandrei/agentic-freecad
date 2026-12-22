@@ -11,6 +11,7 @@ a long call into C++, a recompute for instance, cannot be interrupted).
 import ast
 import io
 import json
+import os
 import sys
 import time
 import traceback
@@ -135,3 +136,18 @@ def reset(payload):
     args = json.loads(payload)
     _namespaces.pop(args["root"], None)
     return json.dumps({"reset": True})
+
+
+def import_folders(payload):
+    """The folders Python imports code from: sys.path, FreeCAD's module and macro
+    folders, and FreeCAD's user data folder (which holds the user's Mod and Macro
+    folders, whether they exist yet or not). Used to refuse such a folder as a project
+    while the `code` capability is switched off."""
+    folders = [entry or os.getcwd() for entry in sys.path]
+    folders += list(FreeCAD.__ModDirs__) + list(FreeCAD.__MacroDirs__)
+    folders += [
+        FreeCAD.getUserAppDataDir(),
+        FreeCAD.getUserMacroDir(False),
+        FreeCAD.getUserMacroDir(True),
+    ]
+    return json.dumps({"folders": sorted({os.path.realpath(f) for f in folders if f})})

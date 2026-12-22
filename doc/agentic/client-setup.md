@@ -93,11 +93,32 @@ again). `status` and `agentic://status` list the switched-off capabilities in
   wiki download helpers refuse as well, so no download path is left. This
   does not cut the network for `python_run`; the sandbox (below) does that.
 
-`code`, the other name in the hosting contract, is not implemented in this
-build and is ignored.
+- `code`: the paths that run Python the agent or a project supplies are
+  closed. `python_run` and `python_reset` are not registered. A project's
+  installed addons are not loaded, by `project_open` or `--project`; each
+  addon's entry in the result has `notLoaded` saying why, and `addon_install`
+  installs without loading. `import` refuses macros (`.py`, `.FCMacro`,
+  `.FCScript`), and `command_run` refuses the macro commands
+  (`Std_DlgMacroExecute`, `Std_DlgMacroExecuteDirect`, `Std_DlgMacroRecord`,
+  `Std_MacroAttachDebugger`, `Std_RecentMacros` and macros bound to commands).
+  `project_open` and `--project` refuse a folder that is, lies inside or
+  contains a folder Python imports code from (`sys.path`, FreeCAD's module and
+  macro folders, FreeCAD's user data folder). The file tools write only inside
+  projects, so nothing the agent writes can be imported: not through
+  `object_create`, which imports the module a type names (`Part::Box` imports
+  `Part`), not as a document's Python proxy, and not by FreeCAD's start-up
+  loading of the user's `Mod` folder. `preferences_set` refuses
+  `BaseApp/Preferences/Macro` `MacroPath`, the folder FreeCAD puts on
+  `sys.path` at its next start. Python proxies in opened documents
+  follow FreeCAD's own rule: a document imports only modules already loaded or
+  found in FreeCAD's module and macro folders, so with no project addons
+  loaded those are FreeCAD's workbenches and what was already installed in
+  the user's `Mod` and `Macro` folders. FreeCAD's start-up loading of that
+  `Mod` folder is outside the agentic module; start FreeCAD with
+  `--safe-mode` to skip it.
 
 ```bash
-AGENTIC_CAPABILITIES_OFF=network FreeCAD --agent-stdio --project /work/project
+AGENTIC_CAPABILITIES_OFF=network,code FreeCAD --agent-stdio --project /work/project
 ```
 
 ## Without an MCP SDK

@@ -46,7 +46,7 @@ void Protocol::addTool(Tool tool)
 
 void Protocol::disableTools(std::set<std::string> names)
 {
-    disabledTools = std::move(names);
+    disabledTools.insert(names.begin(), names.end());
 }
 
 void Protocol::addResource(Resource resource)

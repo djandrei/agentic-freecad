@@ -140,7 +140,9 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
     protocol.addTool({
         "import",
         "Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, "
-        "...) into a document through FreeCAD's registered importer for its extension.",
+        "...) into a document through FreeCAD's registered importer for its extension. "
+        "Macros (.py, .FCMacro, .FCScript) are refused while code is switched off "
+        "(AGENTIC_CAPABILITIES_OFF).",
         schema({{"path", prop("string", "File path relative to the project root.")}}, {"path"}),
         [&runtime](const json& args) -> json {
             EngineSession& session = sessionFor(runtime, args);

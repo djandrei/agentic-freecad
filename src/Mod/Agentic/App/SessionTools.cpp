@@ -127,7 +127,9 @@ void registerSessionTools(Protocol& protocol, Runtime& runtime)
         "Open a project folder and make it current. The folder's "
         "`.freecad-project.json` is created when missing; with `create` the folder "
         "itself is created too. Opening a project loads its installed addons and opens its "
-        "main document when one is set. Returns the project info.",
+        "main document when one is set (while code is switched off, AGENTIC_CAPABILITIES_OFF, "
+        "addons are not loaded and the result says so, and a folder Python imports code from "
+        "is refused). Returns the project info.",
         {{"type", "object"},
          {"properties",
           {{"path", prop("string", "Absolute path of the project folder.")},

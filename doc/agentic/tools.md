@@ -130,7 +130,7 @@ GUI commands with menu text, tooltip, shortcut and whether each is active for th
 
 ### `command_run`
 
-Run a GUI command as its toolbar button would, against the current selection and active document. Returns the Python the command recorded, the objects it created, changed or deleted, the task panel it opened (drive it with task_get, task_set, task_accept, task_reject), modal dialogs that were auto-answered, and the console messages. Fails when the command is not active.
+Run a GUI command as its toolbar button would, against the current selection and active document. Returns the Python the command recorded, the objects it created, changed or deleted, the task panel it opened (drive it with task_get, task_set, task_accept, task_reject), modal dialogs that were auto-answered, and the console messages. Fails when the command is not active, and for macro commands while code is switched off (AGENTIC_CAPABILITIES_OFF).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -361,7 +361,7 @@ Measured facts about shapes: volume, area, bounding box (min, max, size, center)
 
 ### `import`
 
-Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, ...) into a document through FreeCAD's registered importer for its extension.
+Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, ...) into a document through FreeCAD's registered importer for its extension. Macros (.py, .FCMacro, .FCScript) are refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -476,7 +476,7 @@ Read a group of the user preferences (the parameter tree behind the Preferences 
 
 ### `preferences_set`
 
-Set one preference value. The type follows the JSON value (bool, int, float, string) unless `type` says otherwise; `unsigned` is for colour values. Pass `value: null` to remove the key.
+Set one preference value. The type follows the JSON value (bool, int, float, string) unless `type` says otherwise; `unsigned` is for colour values. Pass `value: null` to remove the key. Macro/MacroPath is refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -501,7 +501,7 @@ No arguments.
 
 ### `project_open`
 
-Open a project folder and make it current. The folder's `.freecad-project.json` is created when missing; with `create` the folder itself is created too. Opening a project loads its installed addons and opens its main document when one is set. Returns the project info.
+Open a project folder and make it current. The folder's `.freecad-project.json` is created when missing; with `create` the folder itself is created too. Opening a project loads its installed addons and opens its main document when one is set (while code is switched off, AGENTIC_CAPABILITIES_OFF, addons are not loaded and the result says so, and a folder Python imports code from is refused). Returns the project info.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -642,7 +642,7 @@ Recompute a sketch and report the solver's diagnosis and the sketch's status.
 
 ### `status`
 
-Report how this server was started: transport, headless flag, project folder, whether the GUI layer (views, captures) is available and which capabilities are switched off (`capabilitiesOff`; with `network` off the download tools are absent).
+Report how this server was started: transport, headless flag, project folder, whether the GUI layer (views, captures) is available and which capabilities are switched off (`capabilitiesOff`; with `network` off the download tools are absent, with `code` off python_run and python_reset).
 
 No arguments.
 

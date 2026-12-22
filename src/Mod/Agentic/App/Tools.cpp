@@ -90,7 +90,8 @@ void registerCoreTools(Protocol& protocol, const Runtime& runtime)
         "status",
         "Report how this server was started: transport, headless flag, project folder, "
         "whether the GUI layer (views, captures) is available and which capabilities are "
-        "switched off (`capabilitiesOff`; with `network` off the download tools are absent).",
+        "switched off (`capabilitiesOff`; with `network` off the download tools are absent, "
+        "with `code` off python_run and python_reset).",
         emptyObjectSchema(),
         [&runtime](const json&) -> json { return statusValue(runtime); },
     });

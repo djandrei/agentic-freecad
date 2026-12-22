@@ -2,6 +2,8 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+
 #include <App/Application.h>
 #include <Base/Parameter.h>
 
@@ -84,7 +86,8 @@ void registerPreferenceTools(Protocol& protocol, Runtime& runtime)
         "preferences_set",
         "Set one preference value. The type follows the JSON value (bool, int, float, "
         "string) unless `type` says otherwise; `unsigned` is for colour values. Pass "
-        "`value: null` to remove the key.",
+        "`value: null` to remove the key. Macro/MacroPath is refused while code is switched "
+        "off (AGENTIC_CAPABILITIES_OFF).",
         {{"type", "object"},
          {"properties",
           {{"path",
@@ -104,6 +107,16 @@ void registerPreferenceTools(Protocol& protocol, Runtime& runtime)
             const std::string key = args["key"].get<std::string>();
             const json& value = args["value"];
             auto grp = group(path);
+            // At start FreeCAD puts the folder MacroPath names on sys.path, so a
+            // later session could import what this one wrote into its project.
+            const auto& off = runtime.capabilitiesOff();
+            if (std::find(off.begin(), off.end(), "code") != off.end() && key == "MacroPath"
+                && grp == group("BaseApp/Preferences/Macro")) {
+                throw std::invalid_argument(
+                    "MacroPath names a folder Python imports code from, and code is switched "
+                    "off (AGENTIC_CAPABILITIES_OFF=code)"
+                );
+            }
             std::string type = args.value("type", std::string());
             std::string python;
             const std::string handle = "App.ParamGet(\"" + fullPath(path) + "\")";

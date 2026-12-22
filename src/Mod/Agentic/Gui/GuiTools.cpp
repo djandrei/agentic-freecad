@@ -118,7 +118,8 @@ void registerGuiTools(Protocol& protocol, Runtime& runtime)
         "active document. Returns the Python the command recorded, the objects it created, "
         "changed or deleted, the task panel it opened (drive it with task_get, task_set, "
         "task_accept, task_reject), modal dialogs that were auto-answered, and the console "
-        "messages. Fails when the command is not active.",
+        "messages. Fails when the command is not active, and for macro commands while code "
+        "is switched off (AGENTIC_CAPABILITIES_OFF).",
         schema({{"name", prop("string", "Command name, e.g. Part_Box.")}}, {"name"}),
         [](const json& args) -> json { return commands.run(args["name"].get<std::string>()); },
     });
