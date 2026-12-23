@@ -74,6 +74,9 @@ jobs:
       - name: Token file (--agent-token-file)
         run: pixi run python3 tests/agentic/token_file_check.py ${{ env.builddir }}/bin/FreeCAD
 
+      - name: Shutdown on SIGTERM
+        run: pixi run python3 tests/agentic/shutdown_check.py ${{ env.builddir }}/bin/FreeCAD
+
       - name: Startup failures exit and are reported
         run: pixi run python3 tests/agentic/startup_failure_check.py ${{ env.builddir }}/bin/FreeCAD
 

@@ -49,6 +49,9 @@ public:
     explicit HttpServer(Protocol& protocol, QObject* parent = nullptr);
 
     bool listen(quint16 port);
+    /// Stops listening and writes out the responses still in the sockets'
+    /// buffers. Called once, before the process ends.
+    void close();
     quint16 port() const;
     /// The token created at start (printed on stderr), even after it was deleted.
     QString token() const;

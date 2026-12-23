@@ -67,13 +67,19 @@ written to `FILE` (owner read and write only) once the server listens, and
 stderr shows `Agentic: token written to FILE` instead of the token. The file
 appears complete in one step, so waiting for it is a readiness check. It
 holds the `startup` token and is written once: tokens added or deleted in
-the viewer later do not change it. With `--agent-stdio` the option is
-refused and the server does not start.
+the viewer later do not change it. It is removed when FreeCAD exits. With
+`--agent-stdio` the option is refused and the server does not start.
 
 ```bash
 QT_QPA_PLATFORM=offscreen FreeCAD --agent --agent-headless --agent-port 7331 \
     --project /work/project --agent-token-file /run/session/token
 ```
+
+To stop the server, send it `SIGTERM` (both transports, Linux and macOS). It
+takes no new tool call, lets the call in progress finish and answers it,
+removes the token file and exits with code 0. Every tool call saves the
+documents it changed before it returns, so the process can also be killed at
+any moment without losing an answered call's work.
 
 ## Switching capabilities off
 

@@ -11,12 +11,15 @@
 #include <system_error>
 
 #ifndef _WIN32
+# include <csignal>
 # include <fcntl.h>
 # include <sys/stat.h>
 # include <unistd.h>
 #endif
 
 #include <QRandomGenerator>
+#include <QSocketNotifier>
+#include <QTimer>
 
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
@@ -112,6 +115,23 @@ bool writeTokenFile(const std::filesystem::path& path, const std::string& token)
     }
     return true;
 }
+
+#ifndef _WIN32
+/// SIGTERM reaches the event loop through this pipe: the signal handler may
+/// only call async-signal-safe functions, so it writes one byte and a socket
+/// notifier on the main thread does the rest.
+int terminationPipe[2] = {-1, -1};
+
+void onTerminationSignal(int /*signal*/)
+{
+    const int savedErrno = errno;
+    const char byte = 1;
+    // Nothing can be done about a failed write here; a full pipe means a
+    // shutdown is already pending.
+    [[maybe_unused]] const ssize_t written = ::write(terminationPipe[1], &byte, 1);
+    errno = savedErrno;
+}
+#endif
 
 /// The tools the `network` switch removes: every tool that downloads or
 /// changes where downloads come from. A new downloading tool goes here.
@@ -212,6 +232,9 @@ Runtime::Runtime()
     registerDocTools(*proto, *this);
 
     proto->setToolGate([this](const std::string&) -> std::string {
+        if (shuttingDown) {
+            return "FreeCAD is shutting down and takes no more calls; nothing was changed.";
+        }
         if (paused) {
             return "The person watching FreeCAD has paused the agent. Wait, then retry the call; "
                    "nothing was changed.";
@@ -230,6 +253,11 @@ Runtime::Runtime()
         [this](const std::string& name, const nlohmann::json& args, double ms, bool ok) {
             runningTool.clear();
             observerList.each([&](SessionObserver& o) { o.toolCalled(name, args, ms, ok); });
+            if (shuttingDown) {
+                // SIGTERM arrived while this call ran. Back in the event loop
+                // the transport has written the answer; then the process ends.
+                QTimer::singleShot(0, QCoreApplication::instance(), [this] { finishShutdown(); });
+            }
         }
     );
 }
@@ -292,6 +320,8 @@ bool Runtime::start()
         return false;
     }
 
+    installTerminationHandler();
+
     if (cfg.stdio) {
         logger = std::make_unique<StderrLogger>();
         Base::Console().attachObserver(logger.get());
@@ -320,6 +350,26 @@ bool Runtime::start()
         return false;
     }
     http = std::move(server);
+    if (!cfg.tokenFile.empty()) {
+        // The token file goes away with the server, however the event loop
+        // ends: SIGTERM, a closed window or sys.exit().
+        QObject::connect(
+            QCoreApplication::instance(),
+            &QCoreApplication::aboutToQuit,
+            QCoreApplication::instance(),
+            [file = std::filesystem::path(cfg.tokenFile)] {
+                std::error_code ec;
+                std::filesystem::remove(file, ec);
+                if (ec) {
+                    Base::Console().error(
+                        "Agentic: cannot remove the token file {}: {}\n",
+                        file.string(),
+                        ec.message()
+                    );
+                }
+            }
+        );
+    }
 
     // The client needs these lines; they go to stderr whatever the console
     // settings are, in a form that can be pasted. With a token file the token
@@ -343,6 +393,56 @@ bool Runtime::start()
     std::fflush(stderr);
     Base::Console().log("Agentic: MCP server at {}\n", url);
     return true;
+}
+
+void Runtime::installTerminationHandler()
+{
+#ifndef _WIN32
+    if (::pipe(terminationPipe) != 0) {
+        Base::Console().error(
+            "Agentic: no pipe for SIGTERM, the process will not shut down in order\n"
+        );
+        return;
+    }
+    for (const int fd : terminationPipe) {
+        ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+    }
+    ::fcntl(terminationPipe[1], F_SETFL, O_NONBLOCK);
+
+    auto notifier
+        = new QSocketNotifier(terminationPipe[0], QSocketNotifier::Read, QCoreApplication::instance());
+    QObject::connect(notifier, &QSocketNotifier::activated, notifier, [this, notifier] {
+        notifier->setEnabled(false);
+        requestShutdown();
+    });
+
+    struct sigaction action {};
+    action.sa_handler = onTerminationSignal;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = SA_RESTART;
+    sigaction(SIGTERM, &action, nullptr);
+#endif
+}
+
+void Runtime::requestShutdown()
+{
+    Base::Console().log("Agentic: SIGTERM received, shutting down\n");
+    shuttingDown = true;  // the tool gate refuses every call from here on
+    if (runningTool.empty()) {
+        finishShutdown();
+    }
+    // Otherwise a tool is running an event loop of its own (that is how this
+    // was reached); the finish hook ends the process once the call returns.
+}
+
+void Runtime::finishShutdown()
+{
+    if (http) {
+        http->close();
+    }
+    // Every mutating tool call has saved its documents before it returned, so
+    // nothing is left to save. The token file is removed on aboutToQuit.
+    QCoreApplication::exit(0);
 }
 
 bool Runtime::isRunning() const

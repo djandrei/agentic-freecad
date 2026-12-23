@@ -80,6 +80,13 @@ private:
     Runtime();
     ~Runtime();
 
+    /// Makes SIGTERM end the process in order (hosting contract H-4): no new
+    /// tool call is taken, the call in progress finishes and is answered, the
+    /// token file is removed and the exit code is 0.
+    void installTerminationHandler();
+    void requestShutdown();
+    void finishShutdown();
+
     AgentConfig cfg;
     std::vector<std::string> capsOff;
     ObserverList observerList;
@@ -92,6 +99,7 @@ private:
     bool gui {false};
     std::string runningTool;
     bool paused {false};
+    bool shuttingDown {false};
     nlohmann::json dialogs = nlohmann::json::array();
 };
 

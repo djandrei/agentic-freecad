@@ -81,6 +81,16 @@ bool HttpServer::listen(quint16 port)
     return server.listen(QHostAddress::LocalHost, port);
 }
 
+void HttpServer::close()
+{
+    server.close();
+    for (auto it = buffers.constBegin(); it != buffers.constEnd(); ++it) {
+        QTcpSocket* socket = it.key();
+        while (socket->bytesToWrite() > 0 && socket->waitForBytesWritten(1000)) {
+        }
+    }
+}
+
 quint16 HttpServer::port() const
 {
     return server.serverPort();
