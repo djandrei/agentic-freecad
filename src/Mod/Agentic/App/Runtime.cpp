@@ -10,6 +10,14 @@
 #include <set>
 #include <system_error>
 
+#ifndef _WIN32
+# include <fcntl.h>
+# include <sys/stat.h>
+# include <unistd.h>
+#endif
+
+#include <QRandomGenerator>
+
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 
@@ -38,15 +46,17 @@ namespace
 {
 
 /// Writes the bearer token to path, readable and writable by the owner only.
-/// The token goes to a temporary file next to path that is restricted before
-/// the token is written, then renamed into place, so a process waiting for
-/// path never reads a partial token. Leaves no temporary file on failure.
+/// The token goes to a temporary file next to path, then is renamed into
+/// place, so a process waiting for path never reads a partial token and an
+/// existing file or symbolic link at path is replaced, not followed. Leaves no
+/// temporary file on failure.
 bool writeTokenFile(const std::filesystem::path& path, const std::string& token)
 {
+    std::error_code ec;
+#ifdef _WIN32
     std::filesystem::path tmp = path;
     tmp += ".tmp";
 
-    std::error_code ec;
     std::filesystem::remove(tmp, ec);
 
     {
@@ -70,6 +80,28 @@ bool writeTokenFile(const std::filesystem::path& path, const std::string& token)
             ec = std::make_error_code(std::errc::io_error);
         }
     }
+#else
+    // The temporary file has a name nobody can predict and is created
+    // exclusively, without following a link, and owner-only from the start
+    // (hosting contract H-2): a file or link planted under its name makes the
+    // open fail instead of receiving the token.
+    std::filesystem::path tmp = path;
+    tmp += "." + QString::number(QRandomGenerator::system()->generate64(), 16).toStdString() + ".tmp";
+
+    const int fd
+        = ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, S_IRUSR | S_IWUSR);
+    if (fd < 0) {
+        return false;
+    }
+    // The umask can only have removed permission bits; set exactly 0600.
+    const std::string line = token + '\n';
+    bool written = ::fchmod(fd, S_IRUSR | S_IWUSR) == 0
+        && ::write(fd, line.data(), line.size()) == static_cast<ssize_t>(line.size());
+    written = ::close(fd) == 0 && written;
+    if (!written) {
+        ec = std::make_error_code(std::errc::io_error);
+    }
+#endif
     if (!ec) {
         std::filesystem::rename(tmp, path, ec);
     }

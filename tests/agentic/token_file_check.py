@@ -5,7 +5,9 @@
 1. Spawns `FreeCAD --agent --agent-headless --agent-port P --agent-token-file F`,
    waits for F to appear, checks it is owner read/write only and holds one
    token line, that no temporary file is left, that stderr announces the file
-   but never prints the token, and that the token from F is accepted.
+   but never prints the token, and that the token from F is accepted. A
+   symbolic link planted at F is replaced, not followed, and a file planted at
+   the old fixed temporary name F.tmp is left alone.
 2. Spawns `FreeCADCmd --agent-stdio --agent-token-file F` and checks that it
    exits with an error and writes no file.
 
@@ -46,6 +48,13 @@ def post(url, body, headers):
 
 def check_http(binary, folder, env):
     token_file = os.path.join(folder, "token")
+    victim = os.path.join(folder, "victim")
+    planted = token_file + ".tmp"
+    with open(victim, "w") as f:
+        f.write("victim\n")
+    os.symlink(victim, token_file)
+    with open(planted, "w") as f:
+        f.write("planted\n")
     port = free_port()
     url = f"http://127.0.0.1:{port}/mcp"
     proc = subprocess.Popen(
@@ -63,7 +72,7 @@ def check_http(binary, folder, env):
     reader.start()
     try:
         deadline = time.monotonic() + 120.0
-        while not os.path.exists(token_file):
+        while os.path.islink(token_file):
             if proc.poll() is not None:
                 raise SystemExit(f"server exited before writing the token file:\n"
                                  f"{''.join(stderr_lines)}")
@@ -73,7 +82,11 @@ def check_http(binary, folder, env):
 
         mode = stat.S_IMODE(os.stat(token_file).st_mode)
         assert mode == 0o600, f"token file mode should be 0600, got {oct(mode)}"
-        assert not os.path.exists(token_file + ".tmp"), "temporary file left behind"
+        with open(victim) as f:
+            assert f.read() == "victim\n", "the token was written through a symbolic link"
+        with open(planted) as f:
+            assert f.read() == "planted\n", "the fixed temporary name was used"
+        assert sorted(os.listdir(folder)) == ["token", "token.tmp", "victim"], os.listdir(folder)
         with open(token_file) as f:
             content = f.read()
         assert content.endswith("\n") and content.count("\n") == 1, repr(content)
