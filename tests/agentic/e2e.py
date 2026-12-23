@@ -124,12 +124,12 @@ def run_groups(fc, root, gui):
     check("docs_api answers", fc.call("docs_api", name="Part.Shape.makeFillet")["owner"] == "Part.Shape")
     check("docs_search finds the API", any(h["source"] == "api" for h in fc.call("docs_search", query="fillet")["results"]))
 
-    # Addons, from a local registry.
-    archive = os.path.join(root, "..", "demo-addon.zip")
+    # Addons, from a local registry (local files are read only inside the project).
+    archive = os.path.join(root, "demo-addon.zip")
     with zipfile.ZipFile(archive, "w") as handle:
         handle.writestr("Demo-main/Init.py", "")
         handle.writestr("Demo-main/README.md", "# Demo\n")
-    registry = os.path.join(root, "..", "registry.json")
+    registry = os.path.join(root, "registry.json")
     with open(registry, "w") as handle:
         zip_url = pathlib.Path(os.path.realpath(archive)).as_uri()
         json.dump({"Demo": [{"repository": "https://example.invalid/d", "zip_url": zip_url}]}, handle)

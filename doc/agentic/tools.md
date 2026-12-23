@@ -56,7 +56,7 @@ Add a registry (a JSON file in the Addon Manager's catalog format, by URL or by 
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `location` | string | yes | https URL, file URL, or a path (relative paths are relative to the project). |
+| `location` | string | yes | https URL, or a file URL or path inside the project folder (relative paths are relative to the project). |
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
 | `scope` | string ("project", "user") | no | Where to record it. Default project. |
 

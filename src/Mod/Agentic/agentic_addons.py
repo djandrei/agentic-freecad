@@ -8,6 +8,10 @@ the user's (preference BaseApp/Preferences/Mod/Agentic/Registries) and the
 project's (`registries` in .freecad-project.json). Remote registries are
 cached under the XDG cache directory (or AGENTIC_FREECAD_CACHE).
 
+Downloads use https only, redirects included, and `git` is limited to https.
+A registry or archive given as a file URL or a path must be inside the
+project folder (hosting contract H-9).
+
 Addons install into <project>/<addonFolder>/<id> from their zip archive over
 TLS, or with `git clone` run without a shell when no archive is available,
 and are loaded into the running session the way FreeCAD loads its modules at
@@ -56,11 +60,19 @@ def _is_remote(location):
     return urllib.parse.urlparse(location).scheme in ("http", "https")
 
 
-def _local_path(location):
+def _local_path(location, root):
+    """The file a file URL or a path names, which must be inside the project folder.
+
+    Relative paths are relative to the project. Links are resolved first, so a
+    link inside the project that points outside it is refused as well.
+    """
     parsed = urllib.parse.urlparse(location)
-    if parsed.scheme == "file":
-        return urllib.request.url2pathname(parsed.path)
-    return location
+    path = urllib.request.url2pathname(parsed.path) if parsed.scheme == "file" else location
+    path = os.path.realpath(os.path.join(root, path))
+    project = os.path.realpath(root)
+    if os.path.commonpath([project, path]) != project:
+        raise ValueError(f"refusing a file outside the project folder: {location}")
+    return path
 
 
 def _refuse_if_network_off(target):
@@ -77,12 +89,29 @@ def _refuse_if_network_off(target):
         )
 
 
+def _refuse_unless_https(url):
+    scheme = urllib.parse.urlparse(url).scheme
+    if scheme != "https":
+        raise ValueError(f"refusing to download over {scheme or 'no scheme'}: {url}")
+
+
+class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to another https URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _refuse_unless_https(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _fetch(url, limit=MAX_ARCHIVE_BYTES, timeout=60):
+    """Downloads url over https, every redirect included. Also used by agentic_docs."""
     _refuse_if_network_off(url)
-    if urllib.parse.urlparse(url).scheme != "https":
-        raise ValueError(f"refusing to download over {urllib.parse.urlparse(url).scheme}: {url}")
+    _refuse_unless_https(url)
     request = urllib.request.Request(url, headers={"User-Agent": "agentic-freecad"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # TLS verified by default
+    # build_opener keeps the default handlers (TLS verified, proxies from the
+    # environment) and replaces the redirect handler with the https-only one.
+    opener = urllib.request.build_opener(_HttpsOnlyRedirects)
+    with opener.open(request, timeout=timeout) as response:
         data = response.read(limit + 1)
     if len(data) > limit:
         raise ValueError(f"{url} is larger than {limit} bytes")
@@ -151,11 +180,8 @@ def _load_registry(location, refresh, root):
         )
         with open(cached, "rb") as handle:
             return json.load(handle), info
-    path = _local_path(location)
-    if not os.path.isabs(path):
-        path = os.path.join(root, path)
     try:
-        with open(path, "rb") as handle:
+        with open(_local_path(location, root), "rb") as handle:
             return json.load(handle), info
     except Exception as err:
         info["error"] = str(err)
@@ -319,13 +345,22 @@ def _git_clone(repository, ref, destination):
     git = shutil.which("git")
     if not git:
         raise RuntimeError("git is not installed")
-    if urllib.parse.urlparse(repository).scheme not in ("https", "file"):
-        raise ValueError(f"refusing to clone {repository}")
+    if urllib.parse.urlparse(repository).scheme != "https":
+        raise ValueError(f"refusing to clone {repository}: https only")
     command = [git, "clone", "--depth", "1"]
     if ref:
         command += ["--branch", ref]
     command += ["--", repository, destination]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=600, shell=False)
+    # GIT_ALLOW_PROTOCOL also binds what git does after the first request:
+    # redirects and submodule URLs cannot leave https.
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        shell=False,
+        env=dict(os.environ, GIT_ALLOW_PROTOCOL="https"),
+    )
     if result.returncode != 0:
         raise RuntimeError(f"git clone failed: {result.stderr.strip()[-500:]}")
     shutil.rmtree(os.path.join(destination, ".git"), ignore_errors=True)
@@ -463,10 +498,7 @@ def install(payload):
             try:
                 url = entry["zip_url"]
                 if urllib.parse.urlparse(url).scheme in ("", "file"):
-                    path = _local_path(url)
-                    if not os.path.isabs(path):
-                        path = os.path.join(args["root"], path)
-                    with open(path, "rb") as handle:
+                    with open(_local_path(url, args["root"]), "rb") as handle:
                         data = handle.read(MAX_ARCHIVE_BYTES + 1)
                 else:
                     data = _fetch(url)

@@ -185,7 +185,8 @@ void registerAddonTools(Protocol& protocol, Runtime& runtime)
                 {"location",
                  prop(
                      "string",
-                     "https URL, file URL, or a path (relative paths are relative to the project)."
+                     "https URL, or a file URL or path inside the project folder (relative "
+                     "paths are relative to the project)."
                  )},
                 {"scope",
                  {{"type", "string"},

@@ -490,7 +490,7 @@ class AddonWorkbenchTest(unittest.TestCase):
         prefs.SetBool("UseDefaultRegistry", False)
         self.root = os.path.realpath(os.path.join(self.tmp.name, "project"))
         call("project_open", path=self.root, create=True)
-        call("addon_registry_add", location=make_addon_registry(os.path.realpath(self.tmp.name)))
+        call("addon_registry_add", location=make_addon_registry(self.root))
 
     def test_installed_workbench_appears(self):
         # In a full "FreeCAD -t 0" run TestAgenticApp's addon tests install Demo

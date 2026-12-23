@@ -17,7 +17,6 @@ import os
 import re
 import time
 import urllib.parse
-import urllib.request
 import zipfile
 
 import FreeCAD
@@ -56,28 +55,12 @@ def _page_file(page):
     return os.path.join(_wiki_dir(), page.replace("/", "__") + ".md")
 
 
-def _refuse_if_network_off(target):
-    """Refuses a download while the `network` capability is switched off.
-
-    The set comes from C++ (Agentic.config()), read once at start from
-    AGENTIC_CAPABILITIES_OFF; os.environ is not read, since python_run can change it.
-    """
-    import Agentic
-
-    if "network" in Agentic.config()["capabilitiesOff"]:
-        raise RuntimeError(
-            f"downloads are switched off (AGENTIC_CAPABILITIES_OFF=network): {target}"
-        )
-
-
 def _fetch(url, limit):
-    _refuse_if_network_off(url)
-    request = urllib.request.Request(url, headers={"User-Agent": "agentic-freecad"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        data = response.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError(f"{url} is larger than {limit} bytes")
-    return data
+    # The one downloader of the module: refused while the `network` capability
+    # is off, https only (redirects included), capped at limit bytes.
+    import agentic_addons
+
+    return agentic_addons._fetch(url, limit=limit)
 
 
 # --------------------------------------------------------------------- search

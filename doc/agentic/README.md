@@ -90,6 +90,12 @@ Stage 7 added addons:
   read an addon's files: README, macros, parts), `addon_registry_list`,
   `addon_registry_add` (project or user scope).
 
+Downloads (registries, archives, wiki pages) use https only, including
+every redirect, and `git clone` is limited to https
+(`GIT_ALLOW_PROTOCOL=https`). A registry or an archive given as a file URL
+or a path is read only when it is inside the project folder; this holds for
+user-scope registries too.
+
 Installing an addon runs its code: that is what an addon is. Removing one
 deletes its folder, but code it loaded stays registered until FreeCAD
 restarts.

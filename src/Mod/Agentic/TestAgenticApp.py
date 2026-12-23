@@ -4,6 +4,7 @@
 import json
 import os
 import pathlib
+import shutil
 import tempfile
 import unittest
 
@@ -731,7 +732,11 @@ class SketchToolsTest(unittest.TestCase):
 
 
 def make_addon_registry(folder):
-    """A local registry with two addons as zip archives, one of them unsafe."""
+    """A local registry with two addons as zip archives, one of them unsafe.
+
+    Local registries and archives are read only inside the project folder, so
+    folder is the project's root or a folder below it.
+    """
     import zipfile
 
     good = os.path.join(folder, "demo.zip")
@@ -809,7 +814,7 @@ class AddonToolsTest(unittest.TestCase):
         prefs.SetString("Registries", "")
         self.root = os.path.realpath(os.path.join(self.tmp.name, "project"))
         call("project_open", path=self.root, create=True)
-        self.registry = make_addon_registry(os.path.realpath(self.tmp.name))
+        self.registry = make_addon_registry(self.root)
 
     def test_registry_catalog_install_files_remove(self):
         call("addon_registry_add", location=self.registry)
@@ -875,6 +880,98 @@ class AddonToolsTest(unittest.TestCase):
         regs = call("addon_registry_list")["registries"]
         self.assertEqual([(r["location"], r["scope"]) for r in regs], [(self.registry, "user")])
         self.assertIn("Demo", [a["id"] for a in call("addon_catalog")["addons"]])
+
+    def test_local_files_outside_the_project_are_refused(self):
+        import agentic_addons
+
+        outside = os.path.realpath(os.path.join(self.tmp.name, "outside"))
+        os.makedirs(outside)
+        registry = make_addon_registry(outside)
+        link = os.path.join(self.root, "link.json")
+        os.symlink(registry, link)
+        for location in (
+            registry,
+            pathlib.Path(registry).as_uri(),
+            "../outside/registry.json",
+            link,
+        ):
+            with self.assertRaises(ValueError) as err:
+                agentic_addons._local_path(location, self.root)
+            self.assertIn("outside the project folder", str(err.exception))
+        for location in (self.registry, pathlib.Path(self.registry).as_uri(), "registry.json"):
+            self.assertEqual(agentic_addons._local_path(location, self.root), self.registry)
+
+        # A registry outside the project gives no catalog entries, only an error.
+        call("addon_registry_add", location=registry)
+        catalog = call("addon_catalog")
+        self.assertEqual(catalog["addons"], [])
+        self.assertIn("outside the project folder", catalog["registries"][0]["error"])
+
+        # An archive outside the project, named by a registry inside it.
+        inside = os.path.join(self.root, "inside.json")
+        with open(inside, "w") as handle:
+            json.dump(
+                {
+                    "Outside": [
+                        {
+                            "repository": "https://example.invalid/o",
+                            "zip_url": pathlib.Path(os.path.join(outside, "demo.zip")).as_uri(),
+                        }
+                    ]
+                },
+                handle,
+            )
+        call("addon_registry_add", location=inside)
+        with self.assertRaises(RuntimeError) as err:
+            call("addon_install", id="Outside", method="zip")
+        self.assertIn("outside the project folder", str(err.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "Mod", "Outside")))
+
+    def test_downloads_are_https_only(self):
+        import urllib.request
+
+        import agentic_addons
+        import agentic_docs
+
+        # The first URL, for the addon and the documentation downloads.
+        for url in (
+            "http://example.invalid/a.zip",
+            "file:///etc/hostname",
+            "ftp://example.invalid/a",
+        ):
+            with self.assertRaises(ValueError) as err:
+                agentic_addons._fetch(url)
+            self.assertIn("refusing to download", str(err.exception))
+            with self.assertRaises(ValueError) as err:
+                agentic_docs._fetch(url, 1024)
+            self.assertIn("refusing to download", str(err.exception))
+
+        # Every redirect: https goes on, anything else is refused.
+        handler = agentic_addons._HttpsOnlyRedirects()
+        request = urllib.request.Request("https://example.invalid/a.zip")
+        followed = handler.redirect_request(
+            request, None, 302, "Found", {}, "https://example.invalid/b.zip"
+        )
+        self.assertEqual(followed.full_url, "https://example.invalid/b.zip")
+        for target in ("http://example.invalid/b.zip", "file:///etc/hostname"):
+            with self.assertRaises(ValueError) as err:
+                handler.redirect_request(request, None, 302, "Found", {}, target)
+            self.assertIn("refusing to download", str(err.exception))
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_git_clones_over_https_only(self):
+        import agentic_addons
+
+        destination = os.path.join(self.tmp.name, "clone")
+        for repository in (
+            pathlib.Path(self.root).as_uri(),
+            "http://example.invalid/a.git",
+            self.root,
+        ):
+            with self.assertRaises(ValueError) as err:
+                agentic_addons._git_clone(repository, None, destination)
+            self.assertIn("https only", str(err.exception))
+        self.assertFalse(os.path.exists(destination))
 
 
 class DocToolsTest(unittest.TestCase):
