@@ -5,7 +5,7 @@
     python3 tests/agentic/e2e.py stdio build/relWithDebInfo/bin/FreeCAD
     python3 tests/agentic/e2e.py stdio build/relWithDebInfo/bin/FreeCADCmd
     python3 tests/agentic/e2e.py http  build/relWithDebInfo/bin/FreeCAD
-    xvfb-run -a python3 tests/agentic/e2e.py viewer build/relWithDebInfo/bin/FreeCAD
+    QT_QPA_PLATFORM=xcb xvfb-run -a python3 tests/agentic/e2e.py viewer build/relWithDebInfo/bin/FreeCAD
 
 `stdio` and `http` run headless (offscreen Qt platform); `viewer` runs the
 agent viewer and needs a display. The GUI tool groups are checked when the

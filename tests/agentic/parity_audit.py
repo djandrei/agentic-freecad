@@ -3,7 +3,7 @@
 
 Run in the classic GUI (not agent mode), so every workbench builds its menus:
 
-    xvfb-run -a build/relWithDebInfo/bin/FreeCAD tests/agentic/parity_audit.py
+    QT_QPA_PLATFORM=xcb xvfb-run -a build/relWithDebInfo/bin/FreeCAD tests/agentic/parity_audit.py
 
 For every shipped workbench the script activates it, walks its menu bar and
 toolbars (a command's QAction is named after the command), and assigns each

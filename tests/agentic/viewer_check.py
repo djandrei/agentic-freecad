@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """End-to-end check of the agent viewer, run inside an agent-mode FreeCAD.
 
-    xvfb-run -a build/relWithDebInfo/bin/FreeCAD --agent --agent-port 0 tests/agentic/viewer_check.py
+    QT_QPA_PLATFORM=xcb xvfb-run -a build/relWithDebInfo/bin/FreeCAD --agent --agent-port 0 tests/agentic/viewer_check.py
 
 FreeCAD runs a file argument once the GUI is initialised, so this script sees
 the viewer as a person would. It drives the server in-process through

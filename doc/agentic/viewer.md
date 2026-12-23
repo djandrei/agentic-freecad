@@ -115,5 +115,5 @@ back in the same call. Captures keep rendering from the agent's camera.
 the server in-process and checks the window as a person sees it:
 
 ```bash
-xvfb-run -a build/relWithDebInfo/bin/FreeCAD --agent --agent-port 0 tests/agentic/viewer_check.py
+QT_QPA_PLATFORM=xcb xvfb-run -a build/relWithDebInfo/bin/FreeCAD --agent --agent-port 0 tests/agentic/viewer_check.py
 ```

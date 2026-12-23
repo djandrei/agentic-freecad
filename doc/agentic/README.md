@@ -311,7 +311,7 @@ build/relWithDebInfo/bin/FreeCAD
 ```bash
 build/relWithDebInfo/tests/Agentic_tests_run
 build/relWithDebInfo/bin/FreeCADCmd -t TestAgenticApp
-xvfb-run build/relWithDebInfo/bin/FreeCAD -t TestAgenticGui
+QT_QPA_PLATFORM=xcb xvfb-run build/relWithDebInfo/bin/FreeCAD -t TestAgenticGui
 QT_QPA_PLATFORM=offscreen build/relWithDebInfo/bin/FreeCAD -t TestAgenticGui
 python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCAD
 python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCADCmd
@@ -320,5 +320,9 @@ python3 tests/agentic/token_file_check.py build/relWithDebInfo/bin/FreeCAD
 python3 tests/agentic/startup_failure_check.py build/relWithDebInfo/bin/FreeCAD
 QT_QPA_PLATFORM=offscreen build/relWithDebInfo/bin/FreeCAD tests/agentic/make_tools_reference.py   # regenerates tools.md
 ```
+
+`xvfb-run` needs `QT_QPA_PLATFORM=xcb` on a Wayland desktop: it only sets
+`DISPLAY`, so without it Qt opens FreeCAD on the real desktop, where tests that
+need focus or a drawn window can fail.
 
 See `upstream-merge.md` for the list of upstream files the fork edits.

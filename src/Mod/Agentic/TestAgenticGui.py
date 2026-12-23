@@ -3,8 +3,8 @@
 
 The capture test is the stage 0 proof that a 3D view can be rendered to an
 image without a visible window. It is meant to run both under a display
-(xvfb-run FreeCAD -t TestAgenticGui) and under the offscreen platform plugin
-(QT_QPA_PLATFORM=offscreen FreeCAD -t TestAgenticGui).
+(QT_QPA_PLATFORM=xcb xvfb-run FreeCAD -t TestAgenticGui) and under the offscreen
+platform plugin (QT_QPA_PLATFORM=offscreen FreeCAD -t TestAgenticGui).
 """
 
 import json

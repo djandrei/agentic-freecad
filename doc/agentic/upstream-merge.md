@@ -86,7 +86,7 @@ git fetch . upstream/main:main     # fast-forward the mirror to the same commit;
 pixi run configure && pixi run build
 build/relWithDebInfo/tests/Agentic_tests_run
 build/relWithDebInfo/bin/FreeCADCmd -t TestAgenticApp
-xvfb-run build/relWithDebInfo/bin/FreeCAD -t TestAgenticGui
+QT_QPA_PLATFORM=xcb xvfb-run build/relWithDebInfo/bin/FreeCAD -t TestAgenticGui
 python3 tests/agentic/stdio_smoke.py build/relWithDebInfo/bin/FreeCAD
 ```
 
