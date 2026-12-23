@@ -281,6 +281,13 @@ source tarball. `releases/` holds the notes of each release
 (`agentic-YYYY.MM.N.md`); pushing the tag of that name publishes the release
 (`.github/workflows/agentic-release.yml`, scripts in `package/agentic/`).
 
+Push each release tag to both remotes:
+
+```bash
+git push github agentic-YYYY.MM.N   # publishes the GitHub release
+git push hoder agentic-YYYY.MM.N    # the Jigwork platform builds its image from this remote
+```
+
 ## Running
 
 ```bash
