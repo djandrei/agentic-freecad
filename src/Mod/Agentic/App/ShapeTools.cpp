@@ -74,7 +74,8 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
         "Measured facts about shapes: volume, area, bounding box (min, max, size, center), "
         "center of mass, counts of solids, shells, faces, edges and vertices, validity and "
         "closedness. Default objects: the results of the document (shapes no other shape "
-        "consumes); with several, a total volume and combined bounding box.",
+        "consumes, without origins and datums); with several, a total volume and combined "
+        "bounding box.",
         schema(
             {{"objects", objectList("Object names or labels; default the document's result shapes.")}}
         ),
@@ -85,7 +86,9 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
         "geometry_check",
         "Check shapes for defects with OpenCASCADE's checker (BRepCheck and, by default, the "
         "boolean-operation check): invalid sub-shapes, self-intersections, open shells, "
-        "inverted solids. Returns per object whether it is ok and the problems found.",
+        "inverted solids. Returns per object whether it is ok and the problems found. The "
+        "boolean check is skipped, and booleanCheckSkipped says so, for infinite geometry "
+        "such as an axis.",
         schema({
             {"objects", objectList("Object names or labels; default the document's result shapes.")},
             {"booleanCheck",

@@ -110,6 +110,19 @@ def run_groups(fc, root, gui):
     check("import reads it back", len(imported["created"]) >= 1)
     fc.call("document_close", document="Imported")
 
+    # A PartDesign Body: its origin's infinite axes are not part of the result.
+    fc.call("document_new", name="Bracket")
+    fc.call("python_run", code=(
+        "body = doc.addObject('PartDesign::Body', 'Body')\n"
+        "body.addObject(doc.addObject('PartDesign::AdditiveBox', 'Block'))\n"
+        "doc.recompute()\n"
+    ))
+    checked = fc.call("geometry_check")
+    check("geometry_check of a Body checks only the Body",
+          checked["ok"] and [o["object"] for o in checked["objects"]] == ["Body"], checked)
+    check("a Body exports", fc.call("export", path="out/body.step", objects=["Body"])["size"] > 0)
+    fc.call("document_close", document="Bracket")
+
     # Sketching.
     fc.call("object_create", document="Plate", type="Sketcher::SketchObject", name="Profile")
     fc.call("sketch_add", sketch="Profile", geometry=[{"type": "rectangle", "corner": [0, 0], "width": 10, "height": 6}])

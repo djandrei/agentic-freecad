@@ -551,6 +551,62 @@ class ShapeToolsTest(unittest.TestCase):
         checked = call("geometry_check")
         self.assertTrue(checked["ok"])
         self.assertEqual(checked["objects"][0]["problems"], [])
+        self.assertNotIn("booleanCheckSkipped", checked["objects"][0])
+
+    def test_datums_are_not_result_shapes(self):
+        call("document_new", name="AgenticDatumTest")
+        call(
+            "python_run",
+            code=(
+                "body = doc.addObject('PartDesign::Body', 'Body')\n"
+                "body.addObject(doc.addObject('PartDesign::AdditiveBox', 'Block'))\n"
+                "for kind in ('App::Line', 'Part::DatumPlane', 'PartDesign::Line',\n"
+                "             'PartDesign::CoordinateSystem'):\n"
+                "    doc.addObject(kind, 'Datum')\n"
+                "doc.recompute()\n"
+            ),
+        )
+        # First, because the boolean check of an infinite edge ends the process.
+        info = call("geometry_info")
+        self.assertEqual([o["object"] for o in info["objects"]], ["Body"])
+        self.assertNotIn("total", info)
+        checked = call("geometry_check")
+        self.assertEqual([o["object"] for o in checked["objects"]], ["Body"])
+        self.assertTrue(checked["ok"])
+        self.assertEqual(call("export", path="body.step")["objects"], ["Body"])
+
+    def test_geometry_check_skips_the_boolean_check_on_infinite_geometry(self):
+        call(
+            "python_run",
+            code=(
+                "import Part\n"
+                "from FreeCAD import Vector\n"
+                "line = Part.Line(Vector(), Vector(1, 0, 0))\n"
+                "doc.addObject('App::Line', 'Axis')\n"
+                "doc.addObject('Part::Feature', 'Ray').Shape = Part.Edge(line, 0, 1e100)\n"
+                "doc.addObject('Part::Feature', 'Mixed').Shape = Part.makeCompound(\n"
+                "    [Part.makeBox(1, 1, 1), line.toShape()])\n"
+                "doc.recompute()\n"
+            ),
+        )
+        for name in ("Axis", "Ray", "Mixed"):
+            with self.subTest(name):
+                entry = call("geometry_check", objects=[name])["objects"][0]
+                self.assertEqual(entry["booleanCheckSkipped"], "infinite geometry")
+                self.assertTrue(entry["ok"], entry)
+        entry = call("geometry_check", objects=["Axis"], booleanCheck=False)["objects"][0]
+        self.assertNotIn("booleanCheckSkipped", entry)  # not asked for, so not skipped
+
+    def test_geometry_check_of_an_empty_shape(self):
+        call(
+            "python_run",
+            code=(
+                "import Part\n"
+                "doc.addObject('Part::Feature', 'Nothing').Shape = Part.Compound([])\n"
+            ),
+        )
+        entry = call("geometry_check", objects=["Nothing"])["objects"][0]
+        self.assertNotIn("booleanCheckSkipped", entry)
 
     def test_shape_elements_find_the_top_face_and_the_hole(self):
         top = call("shape_elements", object="Cut", types=["Face"], direction=[0, 0, 1])

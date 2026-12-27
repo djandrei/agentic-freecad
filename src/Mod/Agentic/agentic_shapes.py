@@ -64,9 +64,15 @@ def _shape_of(obj):
 
 
 def _result_objects(doc):
-    """Objects with a shape that nothing else consumes: what a person sees as the result."""
+    """Objects with a shape that nothing else consumes: what a person sees as the result.
+
+    Datums (origin axes and planes, datum lines, coordinate systems) are
+    references, mostly infinite, and not a result.
+    """
     out = []
     for obj in doc.Objects:
+        if obj.isDerivedFrom("App::DatumElement") or obj.isDerivedFrom("Part::Datum"):
+            continue
         if not hasattr(obj, "Shape"):
             continue
         try:
@@ -157,8 +163,14 @@ def geometry_check(payload):
     for obj in objects:
         shape = _shape_of(obj)
         entry = {"object": obj.Name, "label": obj.Label, "valid": shape.isValid(), "problems": []}
+        boolean_check = bool(args.get("booleanCheck", True))
+        # OpenCASCADE's boolean check crashes on infinite edges (they end at 1e100 or more).
+        bounds = shape.BoundBox  # not valid for an empty shape, which has no length then
+        if boolean_check and bounds.isValid() and bounds.DiagonalLength >= 1e99:
+            boolean_check = False
+            entry["booleanCheckSkipped"] = "infinite geometry"
         try:
-            shape.check(bool(args.get("booleanCheck", True)))
+            shape.check(boolean_check)
         except Exception as err:  # check() raises with the list of problems
             text = str(err).strip()
             entry["problems"] = [line.strip() for line in text.splitlines() if line.strip()]
