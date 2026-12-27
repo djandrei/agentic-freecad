@@ -28,6 +28,7 @@
 #include <cstdio>
 
 #include "Sequencer.h"
+#include "CancelRequest.h"
 #include "Console.h"
 
 using namespace Base;
@@ -183,7 +184,7 @@ bool SequencerBase::isRunning() const
 bool SequencerBase::wasCanceled() const
 {
     std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
-    return this->_bCanceled;
+    return this->_bCanceled || CancelRequest::isSet();
 }
 
 void SequencerBase::tryToCancel()
@@ -263,6 +264,9 @@ void SequencerLauncher::setText(const char* pszTxt)
 
 bool SequencerLauncher::next(bool canAbort)
 {
+    if (canAbort) {
+        CancelRequest::check();
+    }
     std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
     if (SequencerP::_topLauncher != this) {
         return true;  // ignore
@@ -290,5 +294,8 @@ bool SequencerLauncher::wasCanceled() const
 void SequencerLauncher::stop()
 {
     std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
-    SequencerBase::Instance().stop();
+    // A nested operation must not end the outer one, nor clear its cancel state.
+    if (SequencerP::_topLauncher == this) {
+        SequencerBase::Instance().stop();
+    }
 }

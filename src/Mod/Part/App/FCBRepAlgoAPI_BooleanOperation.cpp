@@ -35,6 +35,7 @@
 #include <TopoDS_Iterator.hxx>
 #include <Precision.hxx>
 #include <FuzzyHelper.h>
+#include <ProgressIndicator.h>
 #include <SignalException.h>
 #include <Base/Console.h>
 
@@ -98,8 +99,9 @@ void FCBRepAlgoAPIHelper::setAutoFuzzy(BRepAlgoAPI_BuilderAlgo* op)
 
 void FCBRepAlgoAPI_BooleanOperation::Build()
 {
-    Message_ProgressRange progressRange;
-    Build(progressRange);
+    // Shows the progress and lets the operation be canceled.
+    Handle(Message_ProgressIndicator) progress = new Part::ProgressIndicator();
+    Build(progress->Start());
 }
 
 void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progressRange)

@@ -46,6 +46,7 @@
 #include <App/DocumentObject.h>
 #include <App/GroupExtension.h>
 #include <App/Link.h>
+#include <Base/CancelRequest.h>
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/Parameter.h>
@@ -659,6 +660,7 @@ App::DocumentObject* ImportOCAF2::loadShape(
     bool newDoc
 )
 {
+    Base::CancelRequest::check();
     if (shape.IsNull()) {
         return nullptr;
     }

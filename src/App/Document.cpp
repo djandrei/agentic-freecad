@@ -55,6 +55,7 @@
 #include <FCConfig.h>
 
 #include <App/DocumentPy.h>
+#include <Base/CancelRequest.h>
 #include <Base/Interpreter.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
@@ -2950,6 +2951,7 @@ int Document::recompute(const std::vector<DocumentObject*>& objs,
             }
             FC_LOG("Recompute pass " << passes);
             for (; idx < topoSortedObjects.size(); ++idx) {
+                Base::CancelRequest::check();
                 auto obj = topoSortedObjects[idx];
                 if (!obj->isAttachedToDocument() || filter.find(obj) != filter.end()) {
                     continue;

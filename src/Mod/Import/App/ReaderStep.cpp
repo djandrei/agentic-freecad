@@ -28,6 +28,7 @@
 
 
 #include "ReaderStep.h"
+#include <Base/CancelRequest.h>
 #include <Base/Exception.h>
 #include <Mod/Part/App/encodeFilename.h>
 
@@ -62,4 +63,5 @@ void ReaderStep::read(Handle(TDocStd_Document) hDoc, const Message_ProgressRange
     }
 
     aReader.Transfer(hDoc, theProgress);
+    Base::CancelRequest::check();  // a canceled transfer leaves an incomplete document
 }

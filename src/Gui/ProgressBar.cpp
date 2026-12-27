@@ -32,6 +32,8 @@
 #include <QWindow>
 
 
+#include <Base/CancelRequest.h>
+
 #include "ProgressBar.h"
 #include "MainWindow.h"
 #include "ProgressDialog.h"
@@ -190,7 +192,7 @@ void SequencerBar::checkAbort()
     }
     // restore cursor
     pause();
-    bool ok = d->bar->canAbort();
+    bool ok = Base::CancelRequest::isSet() || d->bar->canAbort();
     // continue and show up wait cursor if needed
     resume();
 
@@ -219,7 +221,7 @@ void SequencerBar::nextStep(bool canAbort)
         if (wasCanceled() && canAbort) {
             // restore cursor
             pause();
-            bool ok = d->bar->canAbort();
+            bool ok = Base::CancelRequest::isSet() || d->bar->canAbort();
             // continue and show up wait cursor if needed
             resume();
 
