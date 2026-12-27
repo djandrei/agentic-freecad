@@ -43,6 +43,70 @@ class AgenticGuiModuleTest(unittest.TestCase):
         self.assertFalse(FreeCADGui.getMainWindow().menuBar().isHidden())
 
 
+class ToolHintsTest(unittest.TestCase):
+    """The annotations of every tool; here because only the GUI has all tools."""
+
+    READ_ONLY = {
+        "addon_catalog",
+        "addon_files",
+        "addon_installed",
+        "addon_registry_list",
+        "camera_get",
+        "changes_get",
+        "command_info",
+        "docs_api",
+        "docs_command",
+        "docs_page",
+        "docs_search",
+        "docs_status",
+        "document_list",
+        "file_formats",
+        "file_list",
+        "file_read",
+        "geometry_check",
+        "geometry_info",
+        "log_get",
+        "object_dependencies",
+        "object_get",
+        "object_list",
+        "preferences_get",
+        "project_info",
+        "project_list",
+        "selection_get",
+        "shape_elements",
+        "sketch_get",
+        "status",
+        "task_get",
+        "version",
+        "workbench_list",
+    }
+
+    def setUp(self):
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+        tools = json.loads(Agentic.handleRequest(json.dumps(request)))["result"]["tools"]
+        self.hints = {tool["name"]: tool.get("annotations") for tool in tools}
+
+    def test_every_tool_has_all_four_hints(self):
+        names = {"readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"}
+        for tool, hints in self.hints.items():
+            with self.subTest(tool=tool):
+                self.assertIsNotNone(hints, "add the tool to App/ToolHints.cpp")
+                self.assertEqual(set(hints), names)
+                self.assertTrue(all(isinstance(value, bool) for value in hints.values()))
+
+    def test_only_the_listed_tools_are_read_only(self):
+        read_only = {tool for tool, hints in self.hints.items() if hints["readOnlyHint"]}
+        self.assertEqual(read_only, self.READ_ONLY)
+
+    def test_read_only_tools_are_not_destructive(self):
+        for tool in self.READ_ONLY:
+            self.assertFalse(self.hints[tool]["destructiveHint"], tool)
+
+    def test_tools_that_can_lose_work_are_destructive(self):
+        for tool in ("python_run", "command_run", "file_delete", "file_write", "object_delete"):
+            self.assertTrue(self.hints[tool]["destructiveHint"], tool)
+
+
 class OffscreenCaptureTest(unittest.TestCase):
     def setUp(self):
         self.doc = FreeCAD.newDocument("AgenticCapture")

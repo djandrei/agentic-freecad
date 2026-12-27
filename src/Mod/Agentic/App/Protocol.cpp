@@ -8,6 +8,7 @@
 
 #include "Protocol.h"
 #include "Schema.h"
+#include "ToolHints.h"
 
 using json = nlohmann::json;
 
@@ -190,11 +191,16 @@ json Protocol::listTools(const json& id) const
 {
     json list = json::array();
     for (const auto& [name, tool] : tools) {
-        list.push_back({
+        json entry = {
             {"name", name},
             {"description", tool.description},
             {"inputSchema", tool.inputSchema},
-        });
+        };
+        json annotations = toolAnnotations(name);
+        if (!annotations.is_null()) {
+            entry["annotations"] = std::move(annotations);
+        }
+        list.push_back(std::move(entry));
     }
     return result(id, {{"tools", list}});
 }

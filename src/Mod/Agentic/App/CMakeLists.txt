@@ -65,6 +65,8 @@ set(Agentic_SRCS
     StderrLogger.h
     StdioServer.cpp
     StdioServer.h
+    ToolHints.cpp
+    ToolHints.h
     Tools.cpp
     Tools.h
 )

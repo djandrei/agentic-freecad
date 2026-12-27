@@ -43,6 +43,18 @@ Stage 9 hardened the server and checked it end to end:
 
 The viewer series is described in `viewer.md`.
 
+## Requests and tool hints
+
+- Requests run one after the other. FreeCAD runs the event loop inside long
+  operations, so a second request can arrive during a call; it waits until
+  the call is answered (`App/RequestQueue`), on both transports.
+- Every tool in `tools/list` carries the four MCP hints: `readOnlyHint`,
+  `destructiveHint`, `idempotentHint` and `openWorldHint`. They are kept in
+  one table, `App/ToolHints.cpp`, and shown in `tools.md`. A tool that can
+  replace something counts as destructive even when `document_undo` can
+  reverse it. Hints are advice for the client; the server does not enforce
+  them.
+
 ## Stage 8
 
 Stage 8 added documentation:

@@ -37,8 +37,21 @@ def _schema_type(schema):
     return kind
 
 
+def _hint_words(hints):
+    if hints["readOnlyHint"]:
+        words = ["read-only"]
+    else:
+        words = ["destructive" if hints["destructiveHint"] else "not destructive"]
+        words.append("idempotent" if hints["idempotentHint"] else "not idempotent")
+    if hints["openWorldHint"]:
+        words.append("open world")
+    return words
+
+
 def _render_tool(tool):
     lines = [f"### `{tool['name']}`", "", tool["description"].strip(), ""]
+    hints = tool.get("annotations", {})
+    lines += ["Hints: " + ", ".join(_hint_words(hints)) + ".", ""]
     schema = tool.get("inputSchema", {})
     properties = schema.get("properties", {})
     required = set(schema.get("required", []))

@@ -10,6 +10,8 @@ Generated from the server's registry by `src/Mod/Agentic/tools_reference.py`; do
 
 Addons available from the registries (the FreeCAD addon index, the user's and the project's registries): id, repository, branch, archive URL, FreeCAD version range and whether each entry is compatible and already installed. Remote registries are cached for a day; `refresh` fetches them again.
 
+Hints: read-only, open world.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `filter` | string | no | Case-insensitive substring of the id, repository or note. |
@@ -20,6 +22,8 @@ Addons available from the registries (the FreeCAD addon index, the user's and th
 ### `addon_files`
 
 List the files of an installed addon, or read one (text up to 2 MiB): its README, its macros, its parts library.
+
+Hints: read-only.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -32,6 +36,8 @@ List the files of an installed addon, or read one (text up to 2 MiB): its README
 ### `addon_install`
 
 Install an addon from the catalog into the project's addon folder (its zip archive over TLS, or `git clone` without a shell) and load it into this session: its Init.py runs, and its InitGui.py when the GUI is loaded, so its workbenches appear in workbench_list. Installing runs the addon's code. Python dependencies listed in package.xml are reported, not installed.
+
+Hints: destructive, not idempotent, open world.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -46,6 +52,8 @@ Install an addon from the catalog into the project's addon folder (its zip archi
 
 Addons installed in the project's addon folder, with their source, package.xml facts (version, dependencies), README file and load report.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
@@ -53,6 +61,8 @@ Addons installed in the project's addon folder, with their source, package.xml f
 ### `addon_registry_add`
 
 Add a registry (a JSON file in the Addon Manager's catalog format, by URL or by path) to the project's settings or to the user's preferences.
+
+Hints: not destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -64,6 +74,8 @@ Add a registry (a JSON file in the Addon Manager's catalog format, by URL or by 
 
 The registries the catalog is built from: the default FreeCAD addon index, the user's and the project's, with whether remote ones are cached.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
@@ -71,6 +83,8 @@ The registries the catalog is built from: the default FreeCAD addon index, the u
 ### `addon_remove`
 
 Remove an addon from the project's addon folder. Code it already loaded stays registered until FreeCAD restarts.
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -81,6 +95,8 @@ Remove an addon from the project's addon folder. Code it already loaded stays re
 
 The 3D view's camera: type, view and up directions, orientation quaternion, the Inventor camera string (to restore it with camera_set), view size, axis cross.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -89,6 +105,8 @@ The 3D view's camera: type, view and up directions, orientation quaternion, the 
 ### `camera_set`
 
 Set the 3D view's camera: a named orientation, a view direction, an orientation, an Inventor camera string, the camera type, and fit to all, the selection or listed objects. This camera is the reference: captures without their own view use it.
+
+Hints: not destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -105,6 +123,8 @@ Set the 3D view's camera: a named orientation, a view direction, an orientation,
 
 The change log of a project: every mutating operation in order, with the equivalent Python where there is one. Pass `next` back as `since` for new entries.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `limit` | integer | no | Maximum number of entries. Default 200. |
@@ -115,6 +135,8 @@ The change log of a project: every mutating operation in order, with the equival
 
 Details of one GUI command: menu text, tooltip, status tip, what's this, shortcut, active.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | Command name, e.g. Part_Box or PartDesign_Pad. |
@@ -122,6 +144,8 @@ Details of one GUI command: menu text, tooltip, status tip, what's this, shortcu
 ### `command_list`
 
 GUI commands with menu text, tooltip, shortcut and whether each is active for the current document and selection. With `workbench` the workbench is activated and only its toolbar commands are listed, each with its toolbar names.
+
+Hints: not destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -132,6 +156,8 @@ GUI commands with menu text, tooltip, shortcut and whether each is active for th
 
 Run a GUI command as its toolbar button would, against the current selection and active document. Returns the Python the command recorded, the objects it created, changed or deleted, the task panel it opened (drive it with task_get, task_set, task_accept, task_reject), modal dialogs that were auto-answered, and the console messages. Fails when the command is not active; while capabilities are switched off (AGENTIC_CAPABILITIES_OFF), fails for the Addon Manager commands (network) and for macro and Python package commands (code).
 
+Hints: destructive, not idempotent, open world.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | Command name, e.g. Part_Box. |
@@ -139,6 +165,8 @@ Run a GUI command as its toolbar button would, against the current selection and
 ### `docs_api`
 
 The Python API of a class, module function or member: Part.Shape, Part.Shape.makeFillet, FreeCAD.Vector, FreeCAD.newDocument, Sketcher.Constraint. Classes come with every member's signature (all overloads) and documentation.
+
+Hints: read-only.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -148,6 +176,8 @@ The Python API of a class, module function or member: Part.Shape, Part.Shape.mak
 
 A GUI command's documentation: menu text, tooltip, status tip, what's this, shortcut, and its wiki page when cached (docs_page fetches it).
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | Command name, e.g. PartDesign_Pad. |
@@ -155,6 +185,8 @@ A GUI command's documentation: menu text, tooltip, status tip, what's this, shor
 ### `docs_page`
 
 A FreeCAD wiki page as Markdown (from the FreeCAD-documentation repository, the source the Help module reads), fetched over HTTPS once and cached. Page names use underscores: Part_Box, PartDesign_Pad, Sketcher_Workbench, Expressions. With the `network` capability switched off (see status), only cached pages are served.
+
+Hints: read-only, open world.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -164,6 +196,8 @@ A FreeCAD wiki page as Markdown (from the FreeCAD-documentation repository, the 
 ### `docs_search`
 
 Search FreeCAD's documentation: the Python API (generated from the binding stubs of this build), the GUI commands, cached wiki pages and the READMEs of installed addons. Every word of the query must occur. Returns ranked hits with snippets; read a hit with docs_api, docs_command or docs_page.
+
+Hints: read-only.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -175,11 +209,15 @@ Search FreeCAD's documentation: the Python API (generated from the binding stubs
 
 What documentation is available: API classes and functions, cached wiki pages and the cache folder, GUI commands.
 
+Hints: read-only.
+
 No arguments.
 
 ### `docs_update`
 
 Fetch wiki pages into the cache: the listed `pages`, or with `archive: true` every English page from the documentation repository's archive (a large download).
+
+Hints: not destructive, idempotent, open world.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -190,6 +228,8 @@ Fetch wiki pages into the cache: the listed `pages`, or with `archive: true` eve
 
 Close a document. Unsaved changes are lost unless autoSave is on.
 
+Hints: destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -199,6 +239,8 @@ Close a document. Unsaved changes are lost unless autoSave is on.
 
 Documents of the project: the open ones (with undo depth, object counts and errors) and the .FCStd files in the folder.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
@@ -206,6 +248,8 @@ Documents of the project: the open ones (with undo depth, object counts and erro
 ### `document_new`
 
 Create a new document in the project and make it active. With autoSave it is written to <name>.FCStd (or `file`) at once and after every change.
+
+Hints: destructive, not idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -217,6 +261,8 @@ Create a new document in the project and make it active. With autoSave it is wri
 
 Open an .FCStd file of the project folder and make it the active document.
 
+Hints: not destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `file` | string | yes | File path relative to the project root. |
@@ -225,6 +271,8 @@ Open an .FCStd file of the project folder and make it the active document.
 ### `document_recompute`
 
 Recompute a document. Returns the number of recomputed objects, every object in error with its status, and the console messages of the run.
+
+Hints: not destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -236,6 +284,8 @@ Recompute a document. Returns the number of recomputed objects, every object in 
 
 Redo the last undone transaction of a document.
 
+Hints: destructive, not idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -244,6 +294,8 @@ Redo the last undone transaction of a document.
 ### `document_save`
 
 Save a document to its file, or to `as` (relative to the project root).
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -255,6 +307,8 @@ Save a document to its file, or to `as` (relative to the project root).
 
 Undo the last transaction of a document (one mutating tool call).
 
+Hints: destructive, not idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -263,6 +317,8 @@ Undo the last transaction of a document (one mutating tool call).
 ### `drawing_export`
 
 Export a TechDraw page to SVG or PDF in the project folder.
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -275,6 +331,8 @@ Export a TechDraw page to SVG or PDF in the project folder.
 
 Export objects to a file in the project folder; the format follows the extension (step, iges, brep, stl, obj, 3mf, ply, amf, dxf, svg, dae, ifc, gltf, csg, ...). Default objects: the document's result shapes.
 
+Hints: destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -286,6 +344,8 @@ Export objects to a file in the project folder; the format follows the extension
 
 Delete a file or an empty folder of the project.
 
+Hints: destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | yes | Path to delete. |
@@ -295,11 +355,15 @@ Delete a file or an empty folder of the project.
 
 The file extensions this FreeCAD can import and export (depends on the modules loaded).
 
+Hints: read-only.
+
 No arguments.
 
 ### `file_list`
 
 List a folder of the project. Hidden entries (dot files) are skipped.
+
+Hints: read-only.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -311,6 +375,8 @@ List a folder of the project. Hidden entries (dot files) are skipped.
 
 Read a text file of the project. Returns the content and its version (a content hash) to pass as baseVersion to file_write. Binary files return only size and version.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | yes | File path relative to the project root. |
@@ -319,6 +385,8 @@ Read a text file of the project. Returns the content and its version (a content 
 ### `file_rename`
 
 Rename or move a file or folder inside the project.
+
+Hints: destructive, not idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -329,6 +397,8 @@ Rename or move a file or folder inside the project.
 ### `file_write`
 
 Write a text file of the project, atomically. Give either `content` (whole file) or `edits` (exact-text replacements, each oldText must occur exactly once). With `baseVersion` the write fails if the file changed since that version was read. Returns the new version and the changed hunk.
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -342,6 +412,8 @@ Write a text file of the project, atomically. Give either `content` (whole file)
 
 Check shapes for defects with OpenCASCADE's checker (BRepCheck and, by default, the boolean-operation check): invalid sub-shapes, self-intersections, open shells, inverted solids. Returns per object whether it is ok and the problems found. The boolean check is skipped, and booleanCheckSkipped says so, for infinite geometry such as an axis.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `booleanCheck` | boolean | no | Also run the boolean-operation check (slower). Default true. |
@@ -353,6 +425,8 @@ Check shapes for defects with OpenCASCADE's checker (BRepCheck and, by default, 
 
 Measured facts about shapes: volume, area, bounding box (min, max, size, center), center of mass, counts of solids, shells, faces, edges and vertices, validity and closedness. Default objects: the results of the document (shapes no other shape consumes, without origins and datums); with several, a total volume and combined bounding box.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -362,6 +436,8 @@ Measured facts about shapes: volume, area, bounding box (min, max, size, center)
 ### `import`
 
 Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, ...) into a document through FreeCAD's registered importer for its extension. Macros (.py, .FCMacro, .FCScript) are refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
+
+Hints: destructive, not idempotent, open world.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -373,6 +449,8 @@ Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, 
 
 Messages FreeCAD printed (errors, warnings, messages, log lines), newest last. Pass the `next` value of a previous call as `since` to get only new ones.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `level` | string ("all", "warning", "error") | no | Minimum severity: all, warning (warnings and errors) or error. Default all. |
@@ -382,6 +460,8 @@ Messages FreeCAD printed (errors, warnings, messages, log lines), newest last. P
 ### `object_create`
 
 Create an object of a type (Part::Box, Part::Cylinder, PartDesign::Body, Sketcher::SketchObject, Part::Cut, App::Part, ...) and set initial properties in one transaction. Values by property type: numbers and strings as is; quantities as a number in internal units (mm, deg) or a string with unit ("10 mm"); vectors as [x, y, z]; placements as {base: [x,y,z], rotation: {axis: [x,y,z], angle: deg}}; links as an object name or {object, sub: ["Face1"]}; link lists as arrays of those; enumerations as the option string; colors as [r, g, b] in 0..1. {expression: "Box.Length * 2"} binds an expression, {expression: null} clears it.
+
+Hints: not destructive, not idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -396,6 +476,8 @@ Create an object of a type (Part::Box, Part::Cylinder, PartDesign::Body, Sketche
 
 Delete an object. Objects that depended on it are reported and left touched.
 
+Hints: destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -406,6 +488,8 @@ Delete an object. Objects that depended on it are reported and left touched.
 
 The dependency graph of a document, or of one object with everything it depends on and everything that depends on it.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -415,6 +499,8 @@ The dependency graph of a document, or of one object with everything it depends 
 ### `object_edit`
 
 Enter an object's edit mode, as a double-click in the tree does: a sketch opens for editing, a feature opens its task panel, a placement its dialog. Returns the task panel that opened (drive it with task_get, task_set, task_accept). `mode` selects an alternative edit mode where the object has one (0 default, 1 transform, ...).
+
+Hints: not destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -427,6 +513,8 @@ Enter an object's edit mode, as a double-click in the tree does: a sketch opens 
 
 Leave edit mode (closing the edit task panel as Close would) and recompute.
 
+Hints: not destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name; default the project's active document. |
@@ -435,6 +523,8 @@ Leave edit mode (closing the edit task panel as Close would) and recompute.
 ### `object_get`
 
 Everything about one object: type, status, every property with type, group, documentation, value, expression and enumeration options, the view-provider properties under `view` when the GUI is available, dependencies, and a shape summary for geometry.
+
+Hints: read-only.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -448,6 +538,8 @@ Everything about one object: type, status, every property with type, group, docu
 
 Objects of a document with type, label, status, visibility and dependency names.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `document` | string | no | Document name or label; defaults to the project's active document. |
@@ -457,6 +549,8 @@ Objects of a document with type, label, status, visibility and dependency names.
 ### `object_set`
 
 Set properties of an object (and of its view provider under `view`) in one transaction; recomputes and saves according to the project settings. Values by property type: numbers and strings as is; quantities as a number in internal units (mm, deg) or a string with unit ("10 mm"); vectors as [x, y, z]; placements as {base: [x,y,z], rotation: {axis: [x,y,z], angle: deg}}; links as an object name or {object, sub: ["Face1"]}; link lists as arrays of those; enumerations as the option string; colors as [r, g, b] in 0..1. {expression: "Box.Length * 2"} binds an expression, {expression: null} clears it.
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -470,6 +564,8 @@ Set properties of an object (and of its view provider under `view`) in one trans
 
 Read a group of the user preferences (the parameter tree behind the Preferences dialog): its sub-groups and its values with types. Paths are relative to "User parameter:", e.g. BaseApp/Preferences/Units.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | yes | Group path, e.g. BaseApp/Preferences/Units. |
@@ -477,6 +573,8 @@ Read a group of the user preferences (the parameter tree behind the Preferences 
 ### `preferences_set`
 
 Set one preference value. The type follows the JSON value (bool, int, float, string) unless `type` says otherwise; `unsigned` is for colour values. Pass `value: null` to remove the key. Macro/MacroPath is refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -489,6 +587,8 @@ Set one preference value. The type follows the JSON value (bool, int, float, str
 
 Settings and contents of a project: name, main document, scripts and addon folders, autoSave, autoRecompute, the .FCStd documents in the folder.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `project` | string | no | Name or folder of an open project to address; defaults to the current project. |
@@ -497,11 +597,15 @@ Settings and contents of a project: name, main document, scripts and addon folde
 
 List the open projects and which one is current.
 
+Hints: read-only.
+
 No arguments.
 
 ### `project_open`
 
 Open a project folder and make it current. The folder's `.freecad-project.json` is created when missing; with `create` the folder itself is created too. Opening a project loads its installed addons and opens its main document when one is set (while code is switched off, AGENTIC_CAPABILITIES_OFF, addons are not loaded and the result says so, and a folder Python imports code from is refused). Returns the project info.
+
+Hints: not destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -511,6 +615,8 @@ Open a project folder and make it current. The folder's `.freecad-project.json` 
 ### `project_set`
 
 Change project settings and save them to `.freecad-project.json`.
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -526,6 +632,8 @@ Change project settings and save them to `.freecad-project.json`.
 
 Forget the project's Python namespace (variables from earlier python_run calls).
 
+Hints: destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
@@ -533,6 +641,8 @@ Forget the project's Python namespace (variables from earlier python_run calls).
 ### `python_run`
 
 Run Python inside FreeCAD: a code string or a project file. The namespace persists per project between runs and has FreeCAD/App, FreeCADGui/Gui (when available), Part, `doc` (the active document) and `project_root` bound. Returns the value of a trailing expression, stdout, stderr, the exception with traceback, the objects created/changed/deleted, the documents saved, and the console messages. The run is one transaction on the active document and is rolled back on an exception. `timeoutSeconds` stops Python code (not a running recompute inside C++).
+
+Hints: destructive, not idempotent, open world.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -546,17 +656,23 @@ Run Python inside FreeCAD: a code string or a project file. The namespace persis
 
 Clear the selection.
 
+Hints: not destructive, idempotent.
+
 No arguments.
 
 ### `selection_get`
 
 The current selection: objects with their selected sub-elements (Face1, Edge3, ...).
 
+Hints: read-only.
+
 No arguments.
 
 ### `selection_set`
 
 Select objects and sub-elements (replacing the selection unless `add`). This is how the agent picks faces and edges for commands; find element names with object_get or shape_elements.
+
+Hints: not destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -566,6 +682,8 @@ Select objects and sub-elements (replacing the selection unless `add`). This is 
 ### `shape_elements`
 
 The faces, edges and vertices of an object with their names (Face6, Edge3, Vertex1) and geometry: surface or curve type, area or length, center of mass, bounding box, normal of planar faces, axis, center and radius of cylinders, cones and circles. This replaces clicking in the 3D view: to find the top face, pass direction [0,0,1]; directionMode `extreme` keeps the elements furthest along it, `facing` keeps planar faces whose normal points that way, `sort` only orders. Pass the names to selection_set or to a feature's link property.
+
+Hints: read-only.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -585,6 +703,8 @@ The faces, edges and vertices of an object with their names (Face6, Edge3, Verte
 
 Add geometry to a sketch in sketch-plane coordinates (mm, angles in degrees): line {start, end}, circle {center, radius}, arc {center, radius, startAngle, endAngle}, point {at}, ellipse {center, majorRadius, minorRadius, angle}, bspline {poles, degree, periodic}, polyline {points, closed} (with coincident joints), rectangle {corner, width, height} (with coincident, horizontal and vertical constraints). `construction: true` makes construction geometry. Returns the new indices and the solver state.
 
+Hints: not destructive, not idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `details` | boolean | no | Return the full geometry and constraint lists. Default true (false for sketch_solve). |
@@ -596,6 +716,8 @@ Add geometry to a sketch in sketch-plane coordinates (mm, angles in degrees): li
 ### `sketch_constrain`
 
 Add constraints: Coincident, PointOnObject, Horizontal, Vertical, Parallel, Perpendicular, Tangent, Equal, Symmetric, Block, Lock, Distance, DistanceX, DistanceY, Radius, Diameter, Angle. Each is {type, elements, value?, name?, driving?}; values are numbers (mm, degrees for Angle) or strings with units. Element references: a geometry index (an edge), [index, "start"|"end"|"center"] (a point), "xAxis", "yAxis", "origin", "external:N". Returns the new constraint indices and the solver state, with a warning when constraints conflict.
+
+Hints: not destructive, not idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -609,6 +731,8 @@ Add constraints: Coincident, PointOnObject, Horizontal, Vertical, Parallel, Perp
 
 A sketch as data: geometry with indices (type, construction flag, points, radius, angles), constraints with indices (type, element references, value, name, driving), and the solver's diagnosis: solved, degrees of freedom, fully constrained, conflicting, redundant and malformed constraints (0-based indices, like everything else here), open vertices, closed wires, placement.
 
+Hints: read-only.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `details` | boolean | no | Return the full geometry and constraint lists. Default true (false for sketch_solve). |
@@ -619,6 +743,8 @@ A sketch as data: geometry with indices (type, construction flag, points, radius
 ### `sketch_remove`
 
 Remove constraints and geometry by index (0-based, as sketch_get lists them). Removing geometry also removes its constraints and renumbers the rest.
+
+Hints: destructive, not idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -633,6 +759,8 @@ Remove constraints and geometry by index (0-based, as sketch_get lists them). Re
 
 Recompute a sketch and report the solver's diagnosis and the sketch's status.
 
+Hints: not destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `details` | boolean | no | Return the full geometry and constraint lists. Default true (false for sketch_solve). |
@@ -644,11 +772,15 @@ Recompute a sketch and report the solver's diagnosis and the sketch's status.
 
 Report how this server was started: transport, headless flag, project folder, whether the GUI layer (views, captures) is available and which capabilities are switched off (`capabilitiesOff`; with `network` off the download tools are absent, with `code` off python_run and python_reset).
 
+Hints: read-only.
+
 No arguments.
 
 ### `task_accept`
 
 Press OK on the open task panel; the feature is created or updated and saved according to the project settings.
+
+Hints: destructive, not idempotent.
 
 No arguments.
 
@@ -656,17 +788,23 @@ No arguments.
 
 The open task panel: its boxes, buttons and input fields (id, kind, label, value, options). Null when no panel is open.
 
+Hints: read-only.
+
 No arguments.
 
 ### `task_reject`
 
 Press Cancel on the open task panel.
 
+Hints: destructive, idempotent.
+
 No arguments.
 
 ### `task_set`
 
 Fill fields of the open task panel by id (from task_get). Quantities take a number in the field's unit or a string with unit; choices take an option text or index; booleans true/false; buttons any value to click them; lists an array of item texts.
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -676,11 +814,15 @@ Fill fields of the open task panel by id (from task_get). Quantities take a numb
 
 Report the FreeCAD version and the agentic-freecad server version.
 
+Hints: read-only.
+
 No arguments.
 
 ### `view_capture`
 
 Render the 3D view offscreen to a PNG and return it as an image. Uses the session camera unless the capture gives its own view, direction, orientation or camera, which is then restored afterwards (a capture with its own view fits all unless `fit` says otherwise). `objects` shows only those objects, with what they contain, in the picture; it is an error if they draw nothing. The image is also written to `path` in the project (default .agentic/captures/).
+
+Hints: destructive, idempotent.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -703,6 +845,8 @@ Render the 3D view offscreen to a PNG and return it as an image. Uses the sessio
 
 Options of the 3D view: axis cross, corner cross, camera type, background colour, and the draw style (as-is, points, wireframe, hidden-line, no-shading, shaded, flat-lines).
 
+Hints: not destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `axisCross` | boolean | no | Show the axis cross at the origin. |
@@ -717,6 +861,8 @@ Options of the 3D view: axis cross, corner cross, camera type, background colour
 
 Activate a workbench (loads its module and commands). Returns its toolbars and menus.
 
+Hints: not destructive, idempotent.
+
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | Workbench name, e.g. PartWorkbench, PartDesignWorkbench, SketcherWorkbench. |
@@ -724,6 +870,8 @@ Activate a workbench (loads its module and commands). Returns its toolbars and m
 ### `workbench_list`
 
 The installed workbenches with their menu text, and which one is active.
+
+Hints: read-only.
 
 No arguments.
 
