@@ -53,6 +53,7 @@ class ToolHintsTest(unittest.TestCase):
         "addon_registry_list",
         "camera_get",
         "changes_get",
+        "clearance_check",
         "command_info",
         "docs_api",
         "docs_command",

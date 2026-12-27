@@ -2,7 +2,7 @@
 
 Generated from the server's registry by `src/Mod/Agentic/tools_reference.py`; do not edit by hand.
 
-74 tools, 5 resources, 2 prompts.
+75 tools, 5 resources, 2 prompts.
 
 ## Tools
 
@@ -130,6 +130,21 @@ Hints: read-only.
 | `limit` | integer | no | Maximum number of entries. Default 200. |
 | `project` | string | no | Name or folder of an open project to address; defaults to the current project. |
 | `since` | integer | no | First sequence number to return. Default 1. |
+
+### `clearance_check`
+
+Check that parts fit: whether `objects` run into `against` (the volume they share) and the smallest distance between them, with the closest points. An App::Part or a group stands for everything it contains, so an enclosure can be checked against an imported circuit board in one call. Positions are global. With minClearance every pair of objects closer than that is listed as tooClose. Contact without shared volume is not interference; it has distance 0. `ok` means no interference and nothing too close. Contents left out are named in `skipped`: what has no shape (a mesh, for instance) and hidden objects another shape is made from; surfaces, for which only the distance is measured, in `withoutVolume`.
+
+Hints: read-only.
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `against` | array of string | yes | Object names or labels to compare with, for example the board. |
+| `document` | string | no | Document name or label; defaults to the project's active document. |
+| `limit` | integer | no | Maximum number of entries in interferences and in tooClose. Default 20. |
+| `minClearance` | number | no | Required distance in mm. Default 0. |
+| `objects` | array of string | yes | Object names or labels, for example the enclosure's parts. |
+| `project` | string | no | Name or folder of an open project; defaults to the current project. |
 
 ### `command_info`
 
@@ -410,7 +425,7 @@ Hints: destructive, idempotent.
 
 ### `geometry_check`
 
-Check shapes for defects with OpenCASCADE's checker (BRepCheck and, by default, the boolean-operation check): invalid sub-shapes, self-intersections, open shells, inverted solids. Returns per object whether it is ok and the problems found. The boolean check is skipped, and booleanCheckSkipped says so, for infinite geometry such as an axis.
+Check shapes for defects with OpenCASCADE's checker (BRepCheck and, by default, the boolean-operation check): invalid sub-shapes, self-intersections, open shells, inverted solids. Returns per object whether it is ok and the problems found. The boolean check is skipped, and booleanCheckSkipped says so, for infinite geometry such as an axis. For an App::Part it looks at each solid by itself; use clearance_check to find parts that overlap.
 
 Hints: read-only.
 
@@ -435,7 +450,7 @@ Hints: read-only.
 
 ### `import`
 
-Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, ...) into a document through FreeCAD's registered importer for its extension. Macros (.py, .FCMacro, .FCScript) are refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
+Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, ...) into a document through FreeCAD's registered importer for its extension. Returns the top-level objects it created (`topLevel`: for an assembly the App::Part that holds the rest), the number of all created objects and the names of the first 200. Macros (.py, .FCMacro, .FCScript) are refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
 
 Hints: destructive, not idempotent, open world.
 

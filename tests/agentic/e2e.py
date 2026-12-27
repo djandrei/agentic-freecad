@@ -108,6 +108,12 @@ def run_groups(fc, root, gui):
     fc.call("document_new", name="Imported")
     imported = fc.call("import", path="out/plate.step")
     check("import reads it back", len(imported["created"]) >= 1)
+    check("import names the top-level object", len(imported["topLevel"]) == 1, imported)
+    fc.call("object_create", type="Part::Box", name="Lid",
+            properties={"Length": 60, "Width": 40, "Placement": {"base": [0, 0, 6]}})
+    fit = fc.call("clearance_check", objects=["Lid"], against=[imported["topLevel"][0]["object"]],
+                  minClearance=0.5)
+    check("clearance_check measures the gap", fit["ok"] and abs(fit["minDistance"] - 1) < 1e-6, fit)
     fc.call("document_close", document="Imported")
 
     # A PartDesign Body: its origin's infinite axes are not part of the result.

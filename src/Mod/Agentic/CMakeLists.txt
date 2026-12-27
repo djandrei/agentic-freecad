@@ -7,6 +7,7 @@ set(Agentic_Scripts
     TestAgenticApp.py
     agentic_addons.py
     agentic_docs.py
+    agentic_fit.py
     agentic_props.py
     agentic_script.py
     agentic_shapes.py

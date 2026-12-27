@@ -60,13 +60,14 @@ namespace Agentic
 void registerShapeTools(Protocol& protocol, Runtime& runtime)
 {
     // Resolves the document a call addresses and forwards the arguments to Python.
-    auto withDocument = [&runtime](const json& args, const char* function) -> json {
+    auto withDocument =
+        [&runtime](const json& args, const char* function, const char* module = "agentic_shapes") -> json {
         EngineSession& session = sessionFor(runtime, args);
         App::Document* doc = session.documents().resolveDocument(args.value("document", std::string()));
         json forward = args;
         forward.erase("project");
         forward["document"] = doc->getName();
-        return callPython("agentic_shapes", function, forward);
+        return callPython(module, function, forward);
     };
 
     protocol.addTool({
@@ -88,13 +89,54 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
         "boolean-operation check): invalid sub-shapes, self-intersections, open shells, "
         "inverted solids. Returns per object whether it is ok and the problems found. The "
         "boolean check is skipped, and booleanCheckSkipped says so, for infinite geometry "
-        "such as an axis.",
+        "such as an axis. For an App::Part it looks at each solid by itself; use "
+        "clearance_check to find parts that overlap.",
         schema({
             {"objects", objectList("Object names or labels; default the document's result shapes.")},
             {"booleanCheck",
              prop("boolean", "Also run the boolean-operation check (slower). Default true.")},
         }),
         [withDocument](const json& args) -> json { return withDocument(args, "geometry_check"); },
+    });
+
+    protocol.addTool({
+        "clearance_check",
+        "Check that parts fit: whether `objects` run into `against` (the volume they share) and "
+        "the smallest distance between them, with the closest points. An App::Part or a group "
+        "stands for everything it contains, so an enclosure can be checked against an imported "
+        "circuit board in one call. Positions are global. With minClearance every pair of "
+        "objects closer than that is listed as tooClose. Contact without shared volume is not "
+        "interference; it has distance 0. `ok` means no interference and nothing too close. "
+        "Contents left out are named in `skipped`: what has no shape (a mesh, for instance) and "
+        "hidden objects another shape is made from; "
+        "surfaces, for which only the distance is measured, in `withoutVolume`.",
+        schema(
+            {
+                {"objects",
+                 {{"type", "array"},
+                  {"items", {{"type", "string"}}},
+                  {"minItems", 1},
+                  {"description", "Object names or labels, for example the enclosure's parts."}}},
+                {"against",
+                 {{"type", "array"},
+                  {"items", {{"type", "string"}}},
+                  {"minItems", 1},
+                  {"description", "Object names or labels to compare with, for example the board."}}},
+                {"minClearance",
+                 {{"type", "number"},
+                  {"minimum", 0},
+                  {"description", "Required distance in mm. Default 0."}}},
+                {"limit",
+                 {{"type", "integer"},
+                  {"minimum", 1},
+                  {"description",
+                   "Maximum number of entries in interferences and in tooClose. Default 20."}}},
+            },
+            {"objects", "against"}
+        ),
+        [withDocument](const json& args) -> json {
+            return withDocument(args, "clearance_check", "agentic_fit");
+        },
     });
 
     protocol.addTool({
@@ -144,6 +186,9 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
         "import",
         "Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, "
         "...) into a document through FreeCAD's registered importer for its extension. "
+        "Returns the top-level objects it created (`topLevel`: for an assembly the App::Part "
+        "that holds the rest), the number of all created objects and the names of the first "
+        "200. "
         "Macros (.py, .FCMacro, .FCScript) are refused while code is switched off "
         "(AGENTIC_CAPABILITIES_OFF).",
         schema({{"path", prop("string", "File path relative to the project root.")}}, {"path"}),

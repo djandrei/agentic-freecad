@@ -608,6 +608,37 @@ class ShapeToolsTest(unittest.TestCase):
         entry = call("geometry_check", objects=["Nothing"])["objects"][0]
         self.assertNotIn("booleanCheckSkipped", entry)
 
+    def test_geometry_check_of_an_assembly_allows_touching_parts(self):
+        call(
+            "python_run",
+            code=(
+                "part = doc.addObject('App::Part', 'Assembly')\n"
+                "for x in (0, 10):\n"
+                "    box = doc.addObject('Part::Box', 'Block')\n"
+                "    box.Placement.Base.x = x\n"
+                "    part.addObject(box)\n"
+                "doc.recompute()\n"
+            ),
+        )
+        entry = call("geometry_check", objects=["Assembly"])["objects"][0]
+        self.assertTrue(entry["ok"], entry)
+
+    def test_geometry_check_counts_repeated_problems(self):
+        call(
+            "python_run",
+            code=(
+                "import Part\n"
+                "from FreeCAD import Vector\n"
+                "a = Part.makeBox(10, 10, 10)\n"
+                "b = Part.makeBox(10, 10, 10, Vector(5, 5, 5))\n"
+                "doc.addObject('Part::Feature', 'Crossing').Shape = Part.makeCompound([a, b])\n"
+            ),
+        )
+        entry = call("geometry_check", objects=["Crossing"])["objects"][0]
+        self.assertFalse(entry["ok"])
+        self.assertEqual(len(entry["problems"]), len(set(entry["problems"])))
+        self.assertTrue(any(p.endswith(" times)") for p in entry["problems"]), entry)
+
     def test_shape_elements_find_the_top_face_and_the_hole(self):
         top = call("shape_elements", object="Cut", types=["Face"], direction=[0, 0, 1])
         self.assertEqual(len(top["elements"]), 1)
@@ -661,6 +692,155 @@ class ShapeToolsTest(unittest.TestCase):
         )
         with self.assertRaises(RuntimeError):
             call("import", path="out/missing.step")
+
+    def test_import_names_the_top_level_object(self):
+        call(
+            "python_run",
+            code=(
+                "part = doc.addObject('App::Part', 'Assembly')\n"
+                "part.addObject(doc.addObject('Part::Box', 'One'))\n"
+                "part.addObject(doc.addObject('Part::Sphere', 'Two'))\n"
+                "doc.recompute()\n"
+            ),
+        )
+        call("export", path="assembly.step", objects=["Assembly"])
+        call("document_new", name="AgenticImportTest")
+        imported = call("import", path="assembly.step")
+        self.assertEqual([o["type"] for o in imported["topLevel"]], ["App::Part"])
+        self.assertEqual(imported["createdCount"], len(imported["created"]))
+
+
+class ClearanceCheckTest(unittest.TestCase):
+    """An open 40 x 40 x 20 case with 2 mm walls and a 10 mm cube in a moved App::Part."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.cleanup)
+        call("project_open", path=os.path.realpath(self.tmp.name))
+        call("document_new", name="AgenticFitTest")
+        self.run_python(
+            "import Part\n"
+            "V = App.Vector\n"
+            "case = doc.addObject('Part::Feature', 'Case')\n"
+            "case.Shape = Part.makeBox(40, 40, 20).cut(Part.makeBox(36, 36, 18, V(2, 2, 2)))\n"
+            "board = doc.addObject('App::Part', 'Board')\n"
+            "inner = doc.addObject('App::Part', 'Inner')\n"
+            "board.addObject(inner)\n"
+            "chip = doc.addObject('Part::Box', 'Chip')\n"
+            "inner.addObject(chip)\n"
+            "inner.Placement.Base = V(5, 0, 0)\n"
+        )
+        self.place(10, 15, 5)
+
+    def cleanup(self):
+        for info in call("document_list")["documents"]:
+            call("document_close", document=info["name"])
+        self.tmp.cleanup()
+
+    def run_python(self, code):
+        result = call("python_run", code=code)
+        self.assertTrue(result["ok"], result.get("exception"))
+        return result["value"]
+
+    def place(self, x, y, z):
+        """Put the chip's corner at a point, by moving only the outer App::Part."""
+        self.run_python(f"board.Placement.Base = V({x} - 5, {y}, {z})\ndoc.recompute()")
+
+    def check(self, **arguments):
+        return call("clearance_check", **{"objects": ["Case"], "against": ["Board"], **arguments})
+
+    def test_distance_uses_the_position_of_every_container(self):
+        result = self.check()
+        self.assertTrue(result["ok"])
+        self.assertAlmostEqual(result["minDistance"], 3.0)  # above the 2 mm floor
+        closest = result["closest"]
+        self.assertEqual((closest["object"], closest["against"]), ("Case", "Chip"))
+        self.assertAlmostEqual(closest["points"][0][2], 2.0)
+        self.assertAlmostEqual(closest["points"][1][2], 5.0)
+        self.assertEqual(result["solids"], {"objects": 1, "against": 1})
+
+    def test_an_object_inside_a_container_is_measured_where_it_is(self):
+        self.assertAlmostEqual(self.check(against=["Chip"])["minDistance"], 3.0)
+
+    def test_required_clearance(self):
+        self.assertTrue(self.check(minClearance=3)["ok"])
+        result = self.check(minClearance=3.5)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["tooCloseCount"], 1)
+        self.assertAlmostEqual(result["tooClose"][0]["distance"], 3.0)
+
+    def test_interference_reports_the_shared_volume(self):
+        self.place(31, 15, 5)  # 3 mm into the wall, which is 2 mm thick
+        result = self.check()
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["minDistance"], 0.0)
+        entry = result["interferences"][0]
+        self.assertAlmostEqual(entry["volume"], 2 * 10 * 10, places=4)
+        self.assertAlmostEqual(entry["boundBox"]["min"][0], 38.0, places=4)
+        self.assertNotIn("closest", result)
+
+    def test_contact_is_not_interference(self):
+        self.place(10, 15, 2)  # stands on the floor
+        result = self.check()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["minDistance"], 0.0)
+        self.assertFalse(self.check(minClearance=0.1)["ok"])
+
+    def test_a_part_completely_inside_a_solid_interferes(self):
+        self.run_python("doc.addObject('Part::Box', 'Block').Length = 100\ndoc.recompute()")
+        self.run_python(
+            "b = doc.getObject('Block')\nb.Width = b.Height = 100\n"
+            "b.Placement.Base = V(-20, -20, -20)\ndoc.recompute()"
+        )
+        for objects, against in ((["Block"], ["Board"]), (["Board"], ["Block"])):
+            result = self.check(objects=objects, against=against)
+            self.assertEqual(result["interferenceCount"], 1)
+            self.assertAlmostEqual(result["interferences"][0]["volume"], 1000.0, places=4)
+
+    def test_a_link_is_measured_where_it_is(self):
+        self.run_python(
+            "link = doc.addObject('App::Link', 'Copy')\n"
+            "link.LinkedObject = chip\n"
+            "link.Placement.Base = V(50, 0, 0)\ndoc.recompute()"
+        )
+        self.assertAlmostEqual(self.check(against=["Copy"])["minDistance"], 10.0)
+
+    def test_a_part_with_a_sketch_attached_still_counts(self):
+        self.run_python(
+            "sketch = doc.addObject('Sketcher::SketchObject', 'Sketch')\n"
+            "sketch.AttachmentSupport = [(chip, 'Face6')]\ninner.addObject(sketch)\n"
+            "doc.recompute()"
+        )
+        self.assertEqual(self.check()["solids"]["against"], 1)
+
+    def test_what_is_left_out_is_named(self):
+        self.run_python(
+            "import Mesh\n"
+            "inner.addObject(doc.addObject('Mesh::Feature', 'Scan'))\n"
+            "cut = doc.addObject('Part::Cut', 'Cut')\ntool = doc.addObject('Part::Box', 'Tool')\n"
+            "cut.Base, cut.Tool = chip, tool\n"
+            "tool.Placement.Base = V(30, 0, 0)\n"  # through the wall, but not a part
+            "for o in (cut, tool):\n    inner.addObject(o)\n"
+            "chip.Visibility = tool.Visibility = False\ndoc.recompute()"
+        )
+        result = self.check()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(sorted(result["skipped"]), ["Chip", "Scan", "Tool"])
+        self.assertEqual(result["closest"]["against"], "Cut")
+
+    def test_surfaces_are_measured_and_named(self):
+        self.run_python(
+            "doc.addObject('Part::Plane', 'Sheet').Placement.Base.z = 30\ndoc.recompute()"
+        )
+        result = self.check(against=["Sheet"])
+        self.assertAlmostEqual(result["minDistance"], 10.0)
+        self.assertEqual(result["withoutVolume"], ["Sheet"])
+
+    def test_errors(self):
+        self.run_python("doc.addObject('App::Part', 'Empty')\ndoc.addObject('App::Line', 'Axis')")
+        for against in ("Empty", "Axis", "Missing", "Case"):
+            with self.subTest(against), self.assertRaises(RuntimeError):
+                self.check(against=[against])
 
 
 class SketchToolsTest(unittest.TestCase):

@@ -36,6 +36,7 @@ const std::map<std::string, Hints> hintTable {
     {"camera_get", {true, false, true, false}},
     {"camera_set", {false, false, true, false}},
     {"changes_get", {true, false, true, false}},
+    {"clearance_check", {true, false, true, false}},
     {"command_info", {true, false, true, false}},
     {"command_list", {false, false, true, false}},
     {"command_run", {false, true, false, true}},

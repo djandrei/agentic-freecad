@@ -55,6 +55,24 @@ The viewer series is described in `viewer.md`.
   reverse it. Hints are advice for the client; the server does not enforce
   them.
 
+## Fitting an enclosure around a circuit board
+
+- Import the STEP file KiCad exports. `topLevel` in the answer names the
+  App::Part that holds the board and every component.
+- Model the enclosure, then call `clearance_check` with the enclosure's parts
+  as `objects`, the board's App::Part as `against` and a `minClearance`. It
+  reports shared volume, the smallest distance and every pair that is too
+  close, by component name. Bounding boxes of solids, then of faces, decide
+  what is measured exactly (`agentic_fit.py`).
+- `geometry_check` looks at each solid of an App::Part by itself, because the
+  parts of an assembly touch, and lists each different problem once. Its
+  boolean check takes most of the time on a large board; `booleanCheck: false`
+  leaves it out.
+
+Measured on a desktop computer: a board with 111 solids imports in 2 to 3 s
+and is checked against an enclosure in about 1 s; one with 2,689 solids (5,659
+objects) takes about 32 s and 7 s.
+
 ## Stage 8
 
 Stage 8 added documentation:

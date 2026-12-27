@@ -63,6 +63,20 @@ def _shape_of(obj):
     return shape
 
 
+def _is_datum(obj):
+    return obj.isDerivedFrom("App::DatumElement") or obj.isDerivedFrom("Part::Datum")
+
+
+def _is_container(obj):
+    """An assembly or a group: its shape is only the sum of what it contains."""
+    return obj.isDerivedFrom("App::Part") or obj.isDerivedFrom("App::DocumentObjectGroup")
+
+
+def _consumed(obj):
+    """Whether another shape is made from this one (the base of a cut, for instance)."""
+    return any(hasattr(user, "Shape") for user in obj.InList)
+
+
 def _result_objects(doc):
     """Objects with a shape that nothing else consumes: what a person sees as the result.
 
@@ -71,7 +85,7 @@ def _result_objects(doc):
     """
     out = []
     for obj in doc.Objects:
-        if obj.isDerivedFrom("App::DatumElement") or obj.isDerivedFrom("Part::Datum"):
+        if _is_datum(obj):
             continue
         if not hasattr(obj, "Shape"):
             continue
@@ -80,8 +94,7 @@ def _result_objects(doc):
                 continue
         except Exception:
             continue
-        users = [u for u in obj.InList if hasattr(u, "Shape")]
-        if users:
+        if _consumed(obj):
             continue
         out.append(obj)
     return out
@@ -154,6 +167,25 @@ def geometry_info(payload):
     return json.dumps(result)
 
 
+MAX_PROBLEMS = 50  # different problems reported per object
+
+
+def _shape_problems(shape, boolean_check):
+    try:
+        shape.check(boolean_check)
+    except Exception as err:  # check() raises with the list of problems
+        return [line.strip() for line in str(err).splitlines() if line.strip()]
+    return []
+
+
+def _summarized(problems):
+    """Each different problem once, with how often it was found."""
+    counts = {}
+    for problem in problems:
+        counts[problem] = counts.get(problem, 0) + 1
+    return [text if n == 1 else f"{text} ({n} times)" for text, n in counts.items()]
+
+
 def geometry_check(payload):
     args = json.loads(payload)
     doc = App.getDocument(args["document"])
@@ -169,11 +201,14 @@ def geometry_check(payload):
         if boolean_check and bounds.isValid() and bounds.DiagonalLength >= 1e99:
             boolean_check = False
             entry["booleanCheckSkipped"] = "infinite geometry"
-        try:
-            shape.check(boolean_check)
-        except Exception as err:  # check() raises with the list of problems
-            text = str(err).strip()
-            entry["problems"] = [line.strip() for line in text.splitlines() if line.strip()]
+        if boolean_check and _is_container(obj) and len(shape.Solids) > 1:
+            # An assembly: its parts touch and overlap each other, which is no
+            # defect of a shape, so the boolean check looks at one solid at a time.
+            entry["problems"] = _shape_problems(shape, False)
+            for index, solid in enumerate(shape.Solids, 1):
+                entry["problems"] += [f"Solid{index}: {p}" for p in _shape_problems(solid, True)]
+        else:
+            entry["problems"] = _shape_problems(shape, boolean_check)
         if shape.Solids:
             for index, solid in enumerate(shape.Solids, 1):
                 if solid.Volume < 0:
@@ -184,6 +219,10 @@ def geometry_check(payload):
         except Exception:
             pass
         entry["ok"] = entry["valid"] and not entry["problems"]
+        entry["problems"] = _summarized(entry["problems"])
+        if len(entry["problems"]) > MAX_PROBLEMS:
+            entry["problemsOmitted"] = len(entry["problems"]) - MAX_PROBLEMS
+            del entry["problems"][MAX_PROBLEMS:]
         out.append(entry)
     return json.dumps({"document": doc.Name, "objects": out, "ok": all(e["ok"] for e in out)})
 
@@ -358,6 +397,15 @@ def _modules(kind, extension):
 MACRO_EXTENSIONS = ("py", "fcmacro", "fcscript")
 
 
+MAX_CREATED = 200  # names listed by an import; a circuit board creates thousands
+
+
+def _top_level(objects):
+    """The objects that are not inside, or used by, another one of them."""
+    names = {o.Name for o in objects}
+    return [o for o in objects if not any(user.Name in names for user in o.InList)]
+
+
 def import_file(payload):
     args = json.loads(payload)
     path = args["path"]
@@ -386,12 +434,18 @@ def import_file(payload):
             else:
                 raise ValueError(f"{module_name} has no insert()")
             doc.recompute()
-            created = [o.Name for o in doc.Objects if o.Name not in before]
+            created = [o for o in doc.Objects if o.Name not in before]
+            top = [
+                {"object": o.Name, "label": o.Label, "type": o.TypeId}
+                for o in _top_level(created)[:MAX_CREATED]
+            ]
             return json.dumps(
                 {
                     "document": doc.Name,
                     "module": module_name,
-                    "created": created,
+                    "topLevel": top,
+                    "createdCount": len(created),
+                    "created": [o.Name for o in created[:MAX_CREATED]],
                     "python": f"import {module_name}\n{module_name}.insert({path!r}, {doc.Name!r})",
                 }
             )
