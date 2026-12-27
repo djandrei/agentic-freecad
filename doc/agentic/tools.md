@@ -680,7 +680,7 @@ No arguments.
 
 ### `view_capture`
 
-Render the 3D view offscreen to a PNG and return it as an image. Uses the session camera unless the capture gives its own view, direction, orientation or camera, which is then restored afterwards (a capture with its own view fits all unless `fit` says otherwise). `objects` shows only those objects in the picture. The image is also written to `path` in the project (default .agentic/captures/).
+Render the 3D view offscreen to a PNG and return it as an image. Uses the session camera unless the capture gives its own view, direction, orientation or camera, which is then restored afterwards (a capture with its own view fits all unless `fit` says otherwise). `objects` shows only those objects, with what they contain, in the picture; it is an error if they draw nothing. The image is also written to `path` in the project (default .agentic/captures/).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -691,7 +691,7 @@ Render the 3D view offscreen to a PNG and return it as an image. Uses the sessio
 | `height` | integer | no | Height in pixels. Default 600. |
 | `inline` | boolean | no | Return the image in the response. Default true. |
 | `inventor` | string | no | A camera as returned by camera_get.inventor. |
-| `objects` | array of string | no | Show only these objects. |
+| `objects` | array of string | no | Show only these objects (names or labels). |
 | `orientation` | object | no | {quaternion: [x,y,z,w]} or {axis: [x,y,z], angle: degrees}. |
 | `path` | string | no | Where to keep the PNG, relative to the project root. |
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |

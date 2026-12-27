@@ -398,6 +398,63 @@ class ViewToolsTest(unittest.TestCase):
         ]
         self.assertTrue(visible)  # hidden only for the capture
 
+    def make_body_in_part(self):
+        """A Body of two features inside an App::Part, next to the loose Box and Cyl."""
+        made = call(
+            "python_run",
+            code=(
+                "part = doc.addObject('App::Part', 'Assembly')\n"
+                "body = doc.addObject('PartDesign::Body', 'Body')\n"
+                "part.addObject(body)\n"
+                "body.addObject(doc.addObject('PartDesign::AdditiveBox', 'Block'))\n"
+                "body.addObject(doc.addObject('PartDesign::AdditiveCylinder', 'Boss'))\n"
+                "doc.recompute()\n"
+                "doc.Block.ViewObject.Visibility = False\n"
+                "doc.Boss.ViewObject.Visibility = True\n"
+            ),
+        )
+        self.assertTrue(made["ok"], made.get("exception"))
+
+    def visibility(self):
+        doc = FreeCAD.getDocument("AgenticViewToolsTest")
+        return {o.Name: o.ViewObject.Visibility for o in doc.Objects if o.ViewObject}
+
+    def test_capture_of_named_objects_draws_them_and_restores_visibility(self):
+        from PySide6.QtGui import QImage
+
+        self.make_body_in_part()
+        before = self.visibility()
+        for name in ("Body", "Assembly", "Block", "Boss", "Box"):
+            with self.subTest(name):
+                shot = call(
+                    "view_capture",
+                    objects=[name],
+                    direction=[-1, 0.8, -0.7],
+                    path=f"{name}.png",
+                    inline=False,
+                    width=120,
+                    height=90,
+                )
+                image = QImage(os.path.join(self.root, shot["path"]))
+                colours = {image.pixel(x, y) for x in range(120) for y in range(90)}
+                self.assertGreater(len(colours), 1)
+                self.assertEqual(self.visibility(), before)
+
+    def test_capture_of_an_unknown_object_changes_nothing(self):
+        self.make_body_in_part()
+        before = self.visibility()
+        with self.assertRaisesRegex(Exception, "no object named 'Typo'"):
+            call("view_capture", objects=["Body", "Typo"], inline=False)
+        self.assertEqual(self.visibility(), before)
+
+    def test_capture_of_named_objects_that_draw_nothing_is_an_error(self):
+        call("object_create", type="App::DocumentObjectGroup", name="Empty")
+        before = self.visibility()
+        with self.assertRaisesRegex(Exception, "blank"):
+            call("view_capture", objects=["Empty"], path="empty.png", inline=False)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "empty.png")))
+        self.assertEqual(self.visibility(), before)
+
     def test_drawing_export(self):
         template = os.path.join(
             FreeCAD.getResourceDir(),

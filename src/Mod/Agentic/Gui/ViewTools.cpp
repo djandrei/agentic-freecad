@@ -144,8 +144,9 @@ void registerViewTools(Protocol& protocol, Runtime& runtime)
         "Render the 3D view offscreen to a PNG and return it as an image. Uses the session "
         "camera unless the capture gives its own view, direction, orientation or camera, "
         "which is then restored afterwards (a capture with its own view fits all unless "
-        "`fit` says otherwise). `objects` shows only those objects in the picture. The "
-        "image is also written to `path` in the project (default .agentic/captures/).",
+        "`fit` says otherwise). `objects` shows only those objects, with what they "
+        "contain, in the picture; it is an error if they draw nothing. The image is also "
+        "written to `path` in the project (default .agentic/captures/).",
         [] {
             json props = cameraProperties();
             props["width"] = {
@@ -167,7 +168,7 @@ void registerViewTools(Protocol& protocol, Runtime& runtime)
             props["objects"] = {
                 {"type", "array"},
                 {"items", {{"type", "string"}}},
-                {"description", "Show only these objects."}
+                {"description", "Show only these objects (names or labels)."}
             };
             props["path"] = prop("string", "Where to keep the PNG, relative to the project root.");
             props["inline"] = prop("boolean", "Return the image in the response. Default true.");

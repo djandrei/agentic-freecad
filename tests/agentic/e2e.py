@@ -121,6 +121,10 @@ def run_groups(fc, root, gui):
     check("geometry_check of a Body checks only the Body",
           checked["ok"] and [o["object"] for o in checked["objects"]] == ["Body"], checked)
     check("a Body exports", fc.call("export", path="out/body.step", objects=["Body"])["size"] > 0)
+    if gui:
+        # A blank picture of named objects is an error, so an answer means it drew.
+        fc.call("view_capture", direction=[-1, 0.8, -0.7], path="out/body.png", objects=["Body"])
+        check("view_capture draws a named Body", len(fc.images) == 1)
     fc.call("document_close", document="Bracket")
 
     # Sketching.

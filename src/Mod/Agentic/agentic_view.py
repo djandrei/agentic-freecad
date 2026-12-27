@@ -183,6 +183,54 @@ def view_options(payload):
     return json.dumps(state)
 
 
+def _with_contents(obj):
+    """The object and, for a group, Part or Body, everything inside it."""
+    out = [obj]
+    for child in getattr(obj, "Group", []):
+        out.extend(_with_contents(child))
+    return out
+
+
+def _containers(obj):
+    """The Bodies and Parts around an object: hiding one hides the object."""
+    out = []
+    parent = obj.getParentGeoFeatureGroup()
+    while parent is not None:
+        out.append(parent)
+        parent = parent.getParentGeoFeatureGroup()
+    return out
+
+
+def _show_only(doc, objects):
+    """Shows the objects and hides the rest.
+
+    What is inside a named object keeps its own visibility: a Body draws
+    through one of its features.
+    """
+    shown = [o for obj in objects for o in [*_containers(obj), obj]]
+    keep = {o.Name for o in shown}
+    keep.update(o.Name for obj in objects for o in _with_contents(obj))
+    for obj in doc.Objects:
+        vobj = obj.ViewObject
+        if vobj is not None and obj.Name not in keep and vobj.Visibility:
+            vobj.Visibility = False
+    for obj in shown:
+        if not obj.ViewObject.Visibility:
+            obj.ViewObject.Visibility = True
+
+
+def _is_blank(path):
+    """Whether every pixel of the image has the same colour."""
+    from PySide6.QtGui import QImage
+
+    image = QImage(path)
+    if image.isNull():  # a format Qt writes but does not read: cannot tell
+        return False
+    plain = image.copy()
+    plain.fill(image.pixelColor(0, 0))
+    return image == plain
+
+
 def capture(payload):
     args = json.loads(payload)
     document = args["document"]
@@ -207,26 +255,18 @@ def capture(payload):
         saved_camera = (view.getCameraType(), view.getCamera())
         camera_args = {"type": _agent_camera[document][0], "inventor": _agent_camera[document][1]}
 
-    only = args.get("objects") or []
-    hidden = []
     doc = FreeCAD.getDocument(document)
-    if only:
-        wanted = set(only)
-        for obj in doc.Objects:
-            vobj = getattr(obj, "ViewObject", None)
-            if vobj is None or not hasattr(vobj, "Visibility"):
-                continue
-            if obj.Name not in wanted and obj.Label not in wanted and vobj.Visibility:
-                vobj.Visibility = False
-                hidden.append(obj)
-        for name in only:
-            obj = doc.getObject(name) or next((o for o in doc.Objects if o.Label == name), None)
-            if obj is None:
-                raise ValueError(f"no object named {name!r}")
-            if not obj.ViewObject.Visibility:
-                obj.ViewObject.Visibility = True
-                hidden.append(("shown", obj))
+    only = []
+    for name in args.get("objects") or []:
+        obj = doc.getObject(name)
+        matches = [obj] if obj else [o for o in doc.Objects if o.Label == name]
+        if not matches:
+            raise ValueError(f"no object named {name!r}")
+        only.extend(matches)
+    visibility = [(o.ViewObject, o.ViewObject.Visibility) for o in doc.Objects if o.ViewObject]
     try:
+        if only:
+            _show_only(doc, only)
         if camera_args:
             _apply_camera(view, document, camera_args)
         Gui.updateGui()
@@ -241,11 +281,9 @@ def capture(payload):
             viewer.setEnabledNaviCube(cube)
         state = _camera_state(view)
     finally:
-        for item in hidden:
-            if isinstance(item, tuple):
-                item[1].ViewObject.Visibility = False
-            else:
-                item.ViewObject.Visibility = True
+        for vobj, visible in visibility:
+            if vobj.Visibility != visible:
+                vobj.Visibility = visible
         if saved_camera is not None:
             view.setCameraType(saved_camera[0])
             view.setCamera(saved_camera[1])
@@ -253,6 +291,11 @@ def capture(payload):
 
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         raise RuntimeError("the renderer wrote no image (no OpenGL context?)")
+    if only and _is_blank(path):
+        os.remove(path)
+        raise RuntimeError(
+            f"the picture is blank: {', '.join(o.Name for o in only)} drew nothing in this view"
+        )
     out = {
         "width": width,
         "height": height,
