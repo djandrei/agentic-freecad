@@ -2,6 +2,7 @@
 
 #include "PreCompiled.h"
 
+#include "CallControl.h"
 #include "Protocol.h"
 #include "RequestQueue.h"
 
@@ -12,9 +13,9 @@ RequestQueue::RequestQueue(Protocol& protocol)
     : protocol(protocol)
 {}
 
-void RequestQueue::submit(std::string line, Reply reply)
+void RequestQueue::submit(std::string line, std::string key, Reply reply)
 {
-    waiting.push_back({std::move(line), std::move(reply)});
+    waiting.push_back({std::move(line), std::move(key), std::move(reply)});
     if (running) {
         return;  // the loop below, further up the stack, takes it
     }
@@ -22,7 +23,10 @@ void RequestQueue::submit(std::string line, Reply reply)
     while (!waiting.empty()) {
         const Entry entry = std::move(waiting.front());
         waiting.pop_front();
-        entry.reply(protocol.handleLine(entry.line));
+        CallControl::instance().begin(entry.key);
+        const std::string response = protocol.handleLine(entry.line);
+        const CallControl::Reason stopped = CallControl::instance().end();
+        entry.reply(response, stopped == CallControl::Reason::Client);
     }
     running = false;
 }

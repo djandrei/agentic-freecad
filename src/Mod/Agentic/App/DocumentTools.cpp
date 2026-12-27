@@ -127,7 +127,13 @@ void registerDocumentTools(Protocol& protocol, Runtime& runtime)
         "error with its status, and the console messages of the run.",
         schema(
             {{"document", docProp()},
-             {"force", prop("boolean", "Recompute even if nothing is touched. Default false.")}}
+             {"force", prop("boolean", "Recompute even if nothing is touched. Default false.")},
+             {"timeoutSeconds",
+              prop(
+                  "number",
+                  "Stop after this many seconds: in the running feature where its operation "
+                  "can be interrupted, else before the next one. Default: no limit."
+              )}}
         ),
         [engine](const json& args) -> json {
             return engine(args).recompute(str(args, "document"), args.value("force", false));

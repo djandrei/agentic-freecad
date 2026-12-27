@@ -22,19 +22,21 @@ class Protocol;
 class AgenticExport RequestQueue
 {
 public:
-    /// Receives the response, or an empty string for a notification.
-    using Reply = std::function<void(const std::string& response)>;
+    /// Receives the response, or an empty string for a notification, and
+    /// whether the client cancelled the request.
+    using Reply = std::function<void(const std::string& response, bool cancelled)>;
 
     explicit RequestQueue(Protocol& protocol);
 
     /// Handles the request now, or after the ones before it when called from
-    /// within one of them.
-    void submit(std::string line, Reply reply);
+    /// within one of them. `key` comes from CallControl::receive().
+    void submit(std::string line, std::string key, Reply reply);
 
 private:
     struct Entry
     {
         std::string line;
+        std::string key;
         Reply reply;
     };
 

@@ -4,8 +4,8 @@
 One namespace per project survives between runs, so an agent can build up
 state the way it would in the Python console. Each run captures stdout and
 stderr, returns the value of a trailing expression, reports an exception with
-its traceback, and is bounded by a timeout enforced through a trace hook (so
-a long call into C++, a recompute for instance, cannot be interrupted).
+its traceback, and can be stopped, by its timeout or by the client: the server
+raises Agentic.Cancelled in the running code (App/CallControl).
 """
 
 import ast
@@ -17,15 +17,12 @@ import time
 import traceback
 
 import FreeCAD
+import Agentic
 
 import agentic_props
 
 _namespaces = {}
 MAX_OUTPUT = 256 * 1024  # characters of stdout or stderr kept per run
-
-
-class RunTimeout(Exception):
-    pass
 
 
 def _namespace(root, document):
@@ -68,21 +65,13 @@ def run(payload):
     err = io.StringIO()
     result = {"ok": True, "value": None, "stdout": "", "stderr": "", "timedOut": False}
 
-    deadline = time.monotonic() + timeout if timeout > 0 else None
-
-    def tracer(frame, event, arg):
-        if deadline is not None and time.monotonic() > deadline:
-            raise RunTimeout(f"python_run exceeded {timeout:g} seconds")
-        return tracer
-
     old_stdout, old_stderr = sys.stdout, sys.stderr
     sys.stdout, sys.stderr = out, err
     started = time.monotonic()
     try:
         tree = ast.parse(code, filename=filename, mode="exec")
         body, trailing = _split_trailing_expression(tree)
-        if deadline is not None:
-            sys.settrace(tracer)
+        Agentic.setInterruptible(True)
         try:
             if body:
                 module = ast.Module(body=body, type_ignores=[])
@@ -97,12 +86,21 @@ def run(payload):
                 except Exception:
                     result["value"] = repr(value)
         finally:
-            if deadline is not None:
-                sys.settrace(None)
-    except RunTimeout as exc:
+            Agentic.setInterruptible(False)
+        if Agentic.stopReason():
+            # The exception did not get here: a feature's execute() can swallow it.
+            raise Agentic.Cancelled()
+    except Agentic.Cancelled:
         result["ok"] = False
-        result["timedOut"] = True
-        result["exception"] = {"type": "TimeoutError", "message": str(exc), "traceback": ""}
+        if Agentic.stopReason() == "client":
+            exception = {"type": "Cancelled", "message": "cancelled by the client"}
+        else:
+            result["timedOut"] = True
+            exception = {
+                "type": "TimeoutError",
+                "message": f"python_run exceeded {timeout:g} seconds",
+            }
+        result["exception"] = {**exception, "traceback": ""}
     except SystemExit as exc:
         result["ok"] = False
         result["exception"] = {"type": "SystemExit", "message": str(exc.code), "traceback": ""}

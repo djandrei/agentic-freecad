@@ -11,6 +11,7 @@
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 
+#include "CallControl.h"
 #include "DocumentEngine.h"
 #include "EngineSession.h"
 #include "MessageLog.h"
@@ -401,7 +402,11 @@ json DocumentEngine::closeDocument(const std::string& document)
 json DocumentEngine::recomputeNow(App::Document* doc, bool force) const
 {
     bool hasError = false;
-    const int count = doc->recompute({}, force, &hasError);
+    int count = 0;
+    {
+        const CallControl::Interruptible interruptible;
+        count = doc->recompute({}, force, &hasError);
+    }
     json errors = json::array();
     json touched = json::array();
     for (const auto* obj : doc->getObjects()) {

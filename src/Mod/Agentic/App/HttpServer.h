@@ -2,26 +2,24 @@
 
 #pragma once
 
-#include <functional>
+#include <mutex>
 #include <string>
 #include <vector>
 
 #include <QByteArray>
 #include <QDateTime>
-#include <QHash>
 #include <QObject>
 #include <QString>
-#include <QTcpServer>
+#include <QThread>
 
 #include <Mod/Agentic/AgenticGlobal.h>
 
 #include "RequestQueue.h"
 
-class QTcpSocket;
-
 namespace Agentic
 {
 
+class HttpListener;
 class Protocol;
 
 /// A bearer token accepted by the HTTP transport. Tokens live in memory for
@@ -40,19 +38,21 @@ struct AccessToken
 /// JSON-RPC message; the response carries the JSON-RPC response, or 202 for
 /// a notification. A bearer token from the token list is required, and a
 /// request with an Origin header that is not local is refused. The list starts
-/// with one token labelled "startup"; the viewer adds and deletes tokens. Qt sockets deliver on the
-/// thread that owns the server, the main thread, so requests already run
-/// where the documents and the interpreter live, one at a time (RequestQueue).
+/// with one token labelled "startup"; the viewer adds and deletes tokens. The
+/// sockets live on a thread of their own (HttpListener); requests are handled on
+/// the main thread, where the documents and the interpreter live, one at a time
+/// (RequestQueue). A cancellation is acted on at once.
 class AgenticExport HttpServer: public QObject
 {
     Q_OBJECT
 
 public:
     explicit HttpServer(Protocol& protocol, QObject* parent = nullptr);
+    ~HttpServer() override;
 
     bool listen(quint16 port);
-    /// Stops listening and writes out the responses still in the sockets'
-    /// buffers. Called once, before the process ends.
+    /// Stops listening, writes out the responses still in the sockets' buffers
+    /// and ends the thread.
     void close();
     quint16 port() const;
     /// The token created at start (printed on stderr), even after it was deleted.
@@ -68,28 +68,19 @@ public:
     bool accepts(const QByteArray& authorization) const;
 
 
-private Q_SLOTS:
-    void onNewConnection();
-    void onReadyRead();
-    void onDisconnected();
-
 private:
-    void process(QTcpSocket* socket);
-    void handle(QTcpSocket* socket, const QByteArray& head, const QByteArray& body);
-    static void respond(
-        QTcpSocket* socket,
-        int status,
-        const char* reason,
-        const QByteArray& body,
-        const char* contentType = "application/json"
-    );
+    /// Names the token in an Authorization header, or empty when it is not valid.
+    QByteArray clientOf(const QByteArray& authorization) const;
+    void receive(quint64 connection, const QByteArray& client, const QByteArray& body);
 
     RequestQueue queue;
-    QTcpServer server;
+    QThread thread;
+    HttpListener* listener {nullptr};  ///< lives on the thread
+    quint16 listeningPort {0};
+    mutable std::mutex tokenMutex;  ///< the listener's thread reads the list
     QString startupToken;
     std::vector<AccessToken> tokenList;
     int nextTokenId {1};
-    QHash<QTcpSocket*, QByteArray> buffers;
 };
 
 }  // namespace Agentic

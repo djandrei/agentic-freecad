@@ -14,6 +14,7 @@
 
 #include <Base/Console.h>
 
+#include "CallControl.h"
 #include "Protocol.h"
 #include "StdioServer.h"
 
@@ -24,7 +25,10 @@ void StdinReader::run()
 {
     std::string line;
     while (std::getline(std::cin, line)) {
-        Q_EMIT lineRead(QString::fromStdString(line));
+        std::string key;
+        if (!CallControl::instance().receive("stdio", line, key)) {
+            Q_EMIT lineRead(QString::fromStdString(line), QString::fromStdString(key));
+        }
     }
     Q_EMIT endOfInput();
 }
@@ -57,14 +61,15 @@ void StdioServer::start()
     reader->start();
 }
 
-void StdioServer::onLine(const QString& line)
+void StdioServer::onLine(const QString& line, const QString& key)
 {
     const std::string request = line.toStdString();
     if (request.empty()) {
         return;
     }
-    queue.submit(request, [](const std::string& response) {
-        if (!response.empty()) {
+    // MCP: a request the client cancelled gets no response.
+    queue.submit(request, key.toStdString(), [](const std::string& response, bool cancelled) {
+        if (!response.empty() && !cancelled) {
             writeLine(response);
         }
     });

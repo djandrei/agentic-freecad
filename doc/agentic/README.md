@@ -55,6 +55,28 @@ The viewer series is described in `viewer.md`.
   reverse it. Hints are advice for the client; the server does not enforce
   them.
 
+## Stopping a call
+
+- `notifications/cancelled` stops the running call, or drops one that still
+  waits. Over HTTP it is sent on a second connection, with the same token, and
+  is accepted at once: the sockets have a thread of their own. The cancelled
+  call is answered with an error whose `structuredContent` has `cancelled` and
+  `reason`; over stdio it gets no response, as MCP asks.
+- `timeoutSeconds` stops a call by itself: `python_run` (default 60),
+  `document_recompute`, `import`, `geometry_check` and `clearance_check`.
+- What can be interrupted: Python code, a recompute between two features,
+  boolean operations, sweeps and other OpenCASCADE operations that report
+  progress, and the transfer and creation steps of a STEP import. What cannot:
+  one fillet, one distance or one check of a shape, reading the STEP file,
+  exports and view captures. The call then ends after that operation.
+- A stopped recompute keeps what was recomputed; the rest stays touched and a
+  later recompute continues. A stopped `python_run` or `import` is rolled back.
+  Saving a document is never interrupted.
+- Progress notifications are not sent: HTTP responses are not streamed.
+
+The parts are `App/CallControl` (which call, why, and the exception raised in
+Python) and `Base::CancelRequest` (what C++ operations look at).
+
 ## Fitting an enclosure around a circuit board
 
 - Import the STEP file KiCad exports. `topLevel` in the answer names the

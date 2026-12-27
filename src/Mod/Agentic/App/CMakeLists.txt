@@ -17,6 +17,8 @@ set(Agentic_SRCS
     AgentConfig.cpp
     AgentConfig.h
     AppAgentic.cpp
+    CallControl.cpp
+    CallControl.h
     ChangeLog.cpp
     ChangeLog.h
     DocTools.cpp
@@ -29,6 +31,8 @@ set(Agentic_SRCS
     EngineSession.h
     FileStore.cpp
     FileStore.h
+    HttpListener.cpp
+    HttpListener.h
     HttpServer.cpp
     HttpServer.h
     MessageLog.cpp

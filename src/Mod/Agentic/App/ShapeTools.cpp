@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+#include "CallControl.h"
 #include "PreCompiled.h"
 
 #include <App/Document.h>
@@ -52,6 +53,17 @@ json vector3(const char* description)
     };
 }
 
+json timeout()
+{
+    return {
+        {"type", "number"},
+        {"minimum", 0},
+        {"description",
+         "Stop after this many seconds, once the operation that runs then allows it. Default: no "
+         "limit."}
+    };
+}
+
 }  // namespace
 
 namespace Agentic
@@ -67,6 +79,7 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
         json forward = args;
         forward.erase("project");
         forward["document"] = doc->getName();
+        const CallControl::Interruptible interruptible;  // these only read the document
         return callPython(module, function, forward);
     };
 
@@ -95,6 +108,7 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
             {"objects", objectList("Object names or labels; default the document's result shapes.")},
             {"booleanCheck",
              prop("boolean", "Also run the boolean-operation check (slower). Default true.")},
+            {"timeoutSeconds", timeout()},
         }),
         [withDocument](const json& args) -> json { return withDocument(args, "geometry_check"); },
     });
@@ -131,6 +145,7 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
                   {"minimum", 1},
                   {"description",
                    "Maximum number of entries in interferences and in tooClose. Default 20."}}},
+                {"timeoutSeconds", timeout()},
             },
             {"objects", "against"}
         ),
@@ -188,10 +203,16 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
         "...) into a document through FreeCAD's registered importer for its extension. "
         "Returns the top-level objects it created (`topLevel`: for an assembly the App::Part "
         "that holds the rest), the number of all created objects and the names of the first "
-        "200. "
+        "200. An import that fails or is stopped leaves nothing in the document. "
         "Macros (.py, .FCMacro, .FCScript) are refused while code is switched off "
         "(AGENTIC_CAPABILITIES_OFF).",
-        schema({{"path", prop("string", "File path relative to the project root.")}}, {"path"}),
+        schema(
+            {
+                {"path", prop("string", "File path relative to the project root.")},
+                {"timeoutSeconds", timeout()},
+            },
+            {"path"}
+        ),
         [&runtime](const json& args) -> json {
             EngineSession& session = sessionFor(runtime, args);
             DocumentEngine& docs = session.documents();
@@ -201,7 +222,18 @@ void registerShapeTools(Protocol& protocol, Runtime& runtime)
                 {"document", doc->getName()},
                 {"path", session.resolvePath(relative, true).string()},
             };
-            json out = callPython("agentic_shapes", "import_file", forward);
+            // One transaction, so that a stopped or failed import leaves nothing behind.
+            doc->openTransaction(("import " + relative).c_str());
+            json out;
+            try {
+                const CallControl::Interruptible interruptible;
+                out = callPython("agentic_shapes", "import_file", forward);
+            }
+            catch (...) {
+                doc->abortTransaction();
+                throw;
+            }
+            doc->commitTransaction();
             ChangeEntry entry;
             entry.kind = "document";
             entry.summary = "imported " + relative + " into " + doc->getName();

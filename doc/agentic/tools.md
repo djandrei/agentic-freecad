@@ -145,6 +145,7 @@ Hints: read-only.
 | `minClearance` | number | no | Required distance in mm. Default 0. |
 | `objects` | array of string | yes | Object names or labels, for example the enclosure's parts. |
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
+| `timeoutSeconds` | number | no | Stop after this many seconds, once the operation that runs then allows it. Default: no limit. |
 
 ### `command_info`
 
@@ -294,6 +295,7 @@ Hints: not destructive, idempotent.
 | `document` | string | no | Document name or label; defaults to the project's active document. |
 | `force` | boolean | no | Recompute even if nothing is touched. Default false. |
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
+| `timeoutSeconds` | number | no | Stop after this many seconds: in the running feature where its operation can be interrupted, else before the next one. Default: no limit. |
 
 ### `document_redo`
 
@@ -435,6 +437,7 @@ Hints: read-only.
 | `document` | string | no | Document name or label; defaults to the project's active document. |
 | `objects` | array of string | no | Object names or labels; default the document's result shapes. |
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
+| `timeoutSeconds` | number | no | Stop after this many seconds, once the operation that runs then allows it. Default: no limit. |
 
 ### `geometry_info`
 
@@ -450,7 +453,7 @@ Hints: read-only.
 
 ### `import`
 
-Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, ...) into a document through FreeCAD's registered importer for its extension. Returns the top-level objects it created (`topLevel`: for an assembly the App::Part that holds the rest), the number of all created objects and the names of the first 200. Macros (.py, .FCMacro, .FCScript) are refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
+Import a file of the project folder (STEP, IGES, BREP, STL, OBJ, DXF, SVG, IFC, glTF, ...) into a document through FreeCAD's registered importer for its extension. Returns the top-level objects it created (`topLevel`: for an assembly the App::Part that holds the rest), the number of all created objects and the names of the first 200. An import that fails or is stopped leaves nothing in the document. Macros (.py, .FCMacro, .FCScript) are refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
 
 Hints: destructive, not idempotent, open world.
 
@@ -459,6 +462,7 @@ Hints: destructive, not idempotent, open world.
 | `document` | string | no | Document name or label; defaults to the project's active document. |
 | `path` | string | yes | File path relative to the project root. |
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
+| `timeoutSeconds` | number | no | Stop after this many seconds, once the operation that runs then allows it. Default: no limit. |
 
 ### `log_get`
 
@@ -655,7 +659,7 @@ Hints: destructive, idempotent.
 
 ### `python_run`
 
-Run Python inside FreeCAD: a code string or a project file. The namespace persists per project between runs and has FreeCAD/App, FreeCADGui/Gui (when available), Part, `doc` (the active document) and `project_root` bound. Returns the value of a trailing expression, stdout, stderr, the exception with traceback, the objects created/changed/deleted, the documents saved, and the console messages. The run is one transaction on the active document and is rolled back on an exception. `timeoutSeconds` stops Python code (not a running recompute inside C++).
+Run Python inside FreeCAD: a code string or a project file. The namespace persists per project between runs and has FreeCAD/App, FreeCADGui/Gui (when available), Part, `doc` (the active document) and `project_root` bound. Returns the value of a trailing expression, stdout, stderr, the exception with traceback, the objects created/changed/deleted, the documents saved, and the console messages. The run is one transaction on the active document and is rolled back on an exception. `timeoutSeconds` stops Python code and a recompute it started; an operation in C++ that cannot be interrupted ends first.
 
 Hints: destructive, not idempotent, open world.
 
@@ -665,7 +669,7 @@ Hints: destructive, not idempotent, open world.
 | `document` | string | no | Document bound to `doc` and holding the transaction; default the active document. |
 | `file` | string | no | Project-relative path of a .py file to run instead of code. |
 | `project` | string | no | Name or folder of an open project; defaults to the current project. |
-| `timeoutSeconds` | number | no | Abort Python execution after this many seconds. Default 60; 0 disables. |
+| `timeoutSeconds` | number | no | Stop the script after this many seconds; 0 disables. Default: `60.0`. |
 
 ### `selection_clear`
 

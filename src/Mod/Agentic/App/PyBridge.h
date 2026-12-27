@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <Python.h>
+
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -19,5 +21,10 @@ AgenticExport nlohmann::json callPython(
     const char* function,
     const nlohmann::json& argument
 );
+
+/// The Python exception Agentic.Cancelled, raised in the code of a stopped tool
+/// call. Derives from BaseException, so that `except Exception` lets it pass.
+/// Borrowed reference; needs the GIL.
+AgenticExport PyObject* cancelledException();
 
 }  // namespace Agentic

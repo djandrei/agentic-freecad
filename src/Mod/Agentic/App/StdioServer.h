@@ -27,7 +27,7 @@ public:
     using QThread::QThread;
 
 Q_SIGNALS:
-    void lineRead(const QString& line);
+    void lineRead(const QString& line, const QString& key);
     void endOfInput();
 
 protected:
@@ -52,7 +52,7 @@ public:
     void start();
 
 private Q_SLOTS:
-    void onLine(const QString& line);
+    void onLine(const QString& line, const QString& key);
     void onEndOfInput();
 
 private:

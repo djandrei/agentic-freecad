@@ -22,6 +22,11 @@ using json = nlohmann::json;
 namespace Agentic
 {
 
+namespace
+{
+constexpr double defaultTimeoutSeconds = 60.0;
+}
+
 ScriptEngine::ScriptEngine(EngineSession& session, MessageLog& messages, Runtime& runtime)
     : session(session)
     , messages(messages)
@@ -163,8 +168,8 @@ void registerScriptTools(Protocol& protocol, Runtime& runtime)
         "the value of a trailing expression, stdout, stderr, the exception with "
         "traceback, the objects created/changed/deleted, the documents saved, and the "
         "console messages. The run is one transaction on the active document and is "
-        "rolled back on an exception. `timeoutSeconds` stops Python code (not a running "
-        "recompute inside C++).",
+        "rolled back on an exception. `timeoutSeconds` stops Python code and a recompute it "
+        "started; an operation in C++ that cannot be interrupted ends first.",
         {{"type", "object"},
          {"properties",
           {{"code", {{"type", "string"}, {"description", "Python source to run."}}},
@@ -174,8 +179,8 @@ void registerScriptTools(Protocol& protocol, Runtime& runtime)
            {"timeoutSeconds",
             {{"type", "number"},
              {"minimum", 0},
-             {"description",
-              "Abort Python execution after this many seconds. Default 60; 0 disables."}}},
+             {"default", defaultTimeoutSeconds},
+             {"description", "Stop the script after this many seconds; 0 disables."}}},
            {"document",
             {{"type", "string"},
              {"description",
@@ -198,7 +203,8 @@ void registerScriptTools(Protocol& protocol, Runtime& runtime)
             if (args.contains("document")) {
                 document = args["document"].get<std::string>();
             }
-            return session.scripts().run(code, file, args.value("timeoutSeconds", 60.0), document);
+            return session.scripts()
+                .run(code, file, args.value("timeoutSeconds", defaultTimeoutSeconds), document);
         },
     });
 

@@ -44,4 +44,10 @@ json callPython(const char* module, const char* function, const json& argument)
     }
 }
 
+PyObject* cancelledException()
+{
+    static PyObject* type = PyErr_NewException("Agentic.Cancelled", PyExc_BaseException, nullptr);
+    return type;
+}
+
 }  // namespace Agentic

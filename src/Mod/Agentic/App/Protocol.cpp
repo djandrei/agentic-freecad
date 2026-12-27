@@ -6,6 +6,7 @@
 
 #include <App/Application.h>
 
+#include "CallControl.h"
 #include "Protocol.h"
 #include "Schema.h"
 #include "ToolHints.h"
@@ -30,6 +31,36 @@ constexpr int internalError = -32603;
 std::string serialize(const json& value)
 {
     return value.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+/// timeoutSeconds of a call, or the default the tool declares for it.
+double timeoutOf(const json& schema, const json& arguments)
+{
+    if (arguments.is_object() && arguments.contains("timeoutSeconds")) {
+        return arguments["timeoutSeconds"].get<double>();
+    }
+    const json properties = schema.value("properties", json::object());
+    return properties.value("timeoutSeconds", json::object()).value("default", 0.0);
+}
+
+/// The result of a call that was stopped. What the tool returned, if it did,
+/// says how far it came.
+json stoppedResult(CallControl::Reason reason, const std::string& detail, const json& returned)
+{
+    const bool byClient = reason == CallControl::Reason::Client;
+    std::string text = byClient ? "Cancelled by the client." : "Stopped after timeoutSeconds.";
+    text += " " + detail;
+    json value = {{"cancelled", true}, {"reason", byClient ? "client" : "timeout"}};
+    if (!returned.is_null()) {
+        value["result"] = returned;
+        value["result"].erase("_images");
+        text += "\n" + serialize(value["result"]);
+    }
+    return {
+        {"content", json::array({{{"type", "text"}, {"text", text}}})},
+        {"structuredContent", value},
+        {"isError", true},
+    };
 }
 
 }  // namespace
@@ -232,6 +263,15 @@ json Protocol::callTool(const json& id, const json& params) const
         return error(id, invalidParams, name + ": " + *problem);
     }
 
+    CallControl& control = CallControl::instance();
+    if (control.isCancelled()) {
+        return result(
+            id,
+            stoppedResult(control.reason(), "It had not started; nothing was changed.", nullptr)
+        );
+    }
+    const CallControl::ToolScope scope(timeoutOf(it->second.inputSchema, arguments));
+
     if (onToolStart) {
         onToolStart(name, arguments);
     }
@@ -249,6 +289,9 @@ json Protocol::callTool(const json& id, const json& params) const
         if (onToolFinish) {
             onToolFinish(name, arguments, elapsed(), false);
         }
+        if (control.isCancelled()) {
+            return result(id, stoppedResult(control.reason(), "The call ended with an error.", nullptr));
+        }
         json failure = {
             {"content", json::array({{{"type", "text"}, {"text", e.what()}}})},
             {"isError", true},
@@ -257,6 +300,20 @@ json Protocol::callTool(const json& id, const json& params) const
     }
     if (onToolFinish) {
         onToolFinish(name, arguments, elapsed(), true);
+    }
+    // python_run reports a timeout itself.
+    const bool reported = value.is_object() && value.contains("timedOut")
+        && control.reason() == CallControl::Reason::Timeout;
+    if (control.isCancelled() && !reported) {
+        return result(
+            id,
+            stoppedResult(
+                control.reason(),
+                "What was done up to then was kept, unless the result says otherwise; objects "
+                "that were not recomputed stay touched.",
+                value
+            )
+        );
     }
 
     // Images travel as MCP image content, not inside the structured result.
