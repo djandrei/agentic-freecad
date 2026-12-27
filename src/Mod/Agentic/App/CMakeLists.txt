@@ -44,6 +44,8 @@ set(Agentic_SRCS
     Protocol.h
     PyBridge.cpp
     PyBridge.h
+    RequestQueue.cpp
+    RequestQueue.h
     Runtime.cpp
     Runtime.h
     Schema.cpp

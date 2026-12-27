@@ -3,6 +3,7 @@
 #include "PreCompiled.h"
 
 #include <QHostAddress>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QTcpSocket>
 #include <QUrl>
@@ -70,7 +71,7 @@ bool originIsLocal(const QByteArray& origin)
 
 HttpServer::HttpServer(Protocol& protocol, QObject* parent)
     : QObject(parent)
-    , protocol(protocol)
+    , queue(protocol)
 {
     startupToken = addToken(QStringLiteral("startup")).value;
     connect(&server, &QTcpServer::newConnection, this, &HttpServer::onNewConnection);
@@ -217,13 +218,20 @@ void HttpServer::handle(QTcpSocket* socket, const QByteArray& head, const QByteA
         return;
     }
 
-    const std::string line = body.toStdString();
-    const std::string response = protocol.handleLine(line);
-    if (response.empty()) {
-        respond(socket, 202, "Accepted", QByteArray());
-        return;
-    }
-    respond(socket, 200, "OK", QByteArray::fromStdString(response));
+    // The client may be gone by the time a request that had to wait is answered.
+    queue.submit(
+        body.toStdString(),
+        [client = QPointer<QTcpSocket>(socket)](const std::string& response) {
+            if (!client) {
+                return;
+            }
+            if (response.empty()) {
+                respond(client, 202, "Accepted", QByteArray());
+                return;
+            }
+            respond(client, 200, "OK", QByteArray::fromStdString(response));
+        }
+    );
 }
 
 void HttpServer::respond(

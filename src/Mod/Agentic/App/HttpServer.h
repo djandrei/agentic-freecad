@@ -15,6 +15,8 @@
 
 #include <Mod/Agentic/AgenticGlobal.h>
 
+#include "RequestQueue.h"
+
 class QTcpSocket;
 
 namespace Agentic
@@ -40,7 +42,7 @@ struct AccessToken
 /// request with an Origin header that is not local is refused. The list starts
 /// with one token labelled "startup"; the viewer adds and deletes tokens. Qt sockets deliver on the
 /// thread that owns the server, the main thread, so requests already run
-/// where the documents and the interpreter live.
+/// where the documents and the interpreter live, one at a time (RequestQueue).
 class AgenticExport HttpServer: public QObject
 {
     Q_OBJECT
@@ -82,7 +84,7 @@ private:
         const char* contentType = "application/json"
     );
 
-    Protocol& protocol;
+    RequestQueue queue;
     QTcpServer server;
     QString startupToken;
     std::vector<AccessToken> tokenList;

@@ -31,7 +31,7 @@ void StdinReader::run()
 
 StdioServer::StdioServer(Protocol& protocol, QObject* parent)
     : QObject(parent)
-    , protocol(protocol)
+    , queue(protocol)
 {}
 
 StdioServer::~StdioServer()
@@ -63,10 +63,11 @@ void StdioServer::onLine(const QString& line)
     if (request.empty()) {
         return;
     }
-    const std::string response = protocol.handleLine(request);
-    if (!response.empty()) {
-        writeLine(response);
-    }
+    queue.submit(request, [](const std::string& response) {
+        if (!response.empty()) {
+            writeLine(response);
+        }
+    });
 }
 
 void StdioServer::onEndOfInput()

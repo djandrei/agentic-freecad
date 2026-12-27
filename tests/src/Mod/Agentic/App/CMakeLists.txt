@@ -11,6 +11,7 @@ add_executable(Agentic_tests_run
     HttpServer.cpp
     Project.cpp
     Protocol.cpp
+    RequestQueue.cpp
     Schema.cpp
 )
 

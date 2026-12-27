@@ -11,6 +11,8 @@
 
 #include <Mod/Agentic/AgenticGlobal.h>
 
+#include "RequestQueue.h"
+
 namespace Agentic
 {
 
@@ -36,7 +38,7 @@ protected:
 ///
 /// Lines are read on a worker thread and handed to the main thread through a
 /// queued signal, so every request is executed on the thread that owns the
-/// documents and the Python interpreter, one at a time. The server keeps a
+/// documents and the Python interpreter, one at a time (RequestQueue). The server keeps a
 /// private duplicate of stdout for its responses and points descriptor 1 at
 /// stderr, so no other output in the process can corrupt the transport.
 class AgenticExport StdioServer: public QObject
@@ -59,7 +61,7 @@ private:
 
     static FILE* transport;
 
-    Protocol& protocol;
+    RequestQueue queue;
     StdinReader* reader {nullptr};
 };
 
