@@ -16,6 +16,10 @@ the process must exit, instead of waiting on a message box nobody can see:
    instead of running on without listening.
 5. An agent viewer that exits normally (a startup script calling sys.exit(0))
    exits with 0, without crashing while its main window is destroyed.
+6. FreeCAD --help, --version, --version --verbose and an unknown option answer
+   on the terminal on a platform that can show windows too, instead of opening
+   one. All but --verbose, which reports the screen and the style, need no
+   display.
 
     python3 tests/agentic/startup_failure_check.py build/relWithDebInfo/bin/FreeCAD
 """
@@ -29,8 +33,8 @@ import tempfile
 TIMEOUT = 60
 
 
-def run(command, home):
-    env = {"PATH": os.environ["PATH"], "HOME": home, "QT_QPA_PLATFORM": "offscreen"}
+def run(command, home, platform):
+    env = {"PATH": os.environ["PATH"], "HOME": home, "QT_QPA_PLATFORM": platform}
     try:
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
                                 env=env, text=True, timeout=TIMEOUT)
@@ -74,9 +78,20 @@ def main(binary):
             checks.append(("FreeCAD agent viewer, sys.exit(0)",
                            [binary, "--agent", "--agent-headless", "--agent-port", "0", exit_script],
                            writable_home, 0, "stderr", "Agentic: MCP server at"))
-            for label, command, home, code, stream, text in checks:
+            checks = [check + ("offscreen",) for check in checks]
+            # No DISPLAY is set, so starting Qt on xcb would abort. The minimal
+            # platform needs no display, but a message box waits on it forever.
+            for options, code, stream, text, platform in (
+                ("--help", 0, "stdout", "Allowed options:", "xcb"),
+                ("--version", 0, "stdout", "Revision:", "xcb"),
+                ("--no-such-option", 1, "stderr", "unrecognised option", "xcb"),
+                ("--version --verbose", 0, "stdout", "Stylesheet/Theme/QtStyle:", "minimal"),
+            ):
+                checks.append((f"FreeCAD {options} on {platform}", [binary, *options.split()],
+                               writable_home, code, stream, text, platform))
+            for label, command, home, code, stream, text, platform in checks:
                 try:
-                    result = run(command, home)
+                    result = run(command, home, platform)
                 except SystemExit as err:
                     print(err)
                     failures += 1

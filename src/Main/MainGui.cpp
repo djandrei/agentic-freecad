@@ -122,8 +122,12 @@ static bool canShowMessageBox()
     return inGuiMode() && QApplication::platformName() != QLatin1String("offscreen");
 }
 
-static void displayInfo(const std::string& msg, bool preformatted = true)
+// The answer to --help or --version. It belongs on the terminal: a
+// message box would block a script or an agent. A GUI program on Windows has no
+// console to print to.
+static void displayInfo(const std::string& msg, [[maybe_unused]] bool preformatted = true)
 {
+#if defined(FC_OS_WIN32)
     if (canShowMessageBox()) {
         QString qMsg = QString::fromStdString(msg);
         QString appName = QString::fromStdString(App::Application::getExecutableName());
@@ -133,10 +137,10 @@ static void displayInfo(const std::string& msg, bool preformatted = true)
         msgBox.setDetailedText(qMsg);
         msgBox.setText(preformatted ? QStringLiteral("<pre>%1</pre>").arg(qMsg) : qMsg);
         msgBox.exec();
+        return;
     }
-    else {
-        std::cout << msg;
-    }
+#endif
+    std::cout << msg;
 }
 
 static void displayCritical(const QString& msg, bool preformatted = true)
@@ -276,17 +280,24 @@ int main(int argc, char** argv)
         }
     }
     catch (const Base::UnknownProgramOption& e) {
+#if defined(FC_OS_WIN32)
         QApplication app(argc, argv);
         QString msg = QString::fromLatin1(e.what());
         displayCritical(msg);
+#else
+        std::cerr << e.what();
+#endif
         return 1;
     }
     catch (const Base::ProgramInformation& e) {
-        QApplication app(argc, argv);
         if (std::strcmp(e.what(), App::ProgramInformation::verboseVersionEmitMessage) == 0) {
+            QApplication app(argc, argv);  // for the style and the screen
             displayInfo(Gui::ProgramInformation::collect());
         }
         else {
+#if defined(FC_OS_WIN32)
+            QApplication app(argc, argv);
+#endif
             displayInfo(e.what());
         }
         return 0;
