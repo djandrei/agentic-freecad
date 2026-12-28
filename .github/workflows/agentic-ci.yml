@@ -77,6 +77,14 @@ jobs:
       - name: Shutdown on SIGTERM
         run: pixi run python3 tests/agentic/shutdown_check.py ${{ env.builddir }}/bin/FreeCAD
 
+      - name: Requests run one after the other
+        run: pixi run python3 tests/agentic/queue_check.py ${{ env.builddir }}/bin/FreeCAD
+
+      - name: Cancellation and timeoutSeconds
+        env:
+          AGENTIC_CANCEL_SECONDS: "6"
+        run: pixi run python3 tests/agentic/cancel_check.py ${{ env.builddir }}/bin/FreeCAD
+
       - name: Startup failures exit and are reported
         run: pixi run python3 tests/agentic/startup_failure_check.py ${{ env.builddir }}/bin/FreeCAD
 

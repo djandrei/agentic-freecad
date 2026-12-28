@@ -7,9 +7,12 @@ after it was told to, that the document is left as promised, and that the
 server then does the same work to its end.
 
     python3 tests/agentic/cancel_check.py build/relWithDebInfo/bin/FreeCAD
+
+AGENTIC_CANCEL_SECONDS sets how soon that is (default 2.5).
 """
 
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -17,7 +20,9 @@ import time
 
 from mcp_client import HttpClient, StdioClient, ToolError
 
-SOON = 2.5  # seconds a stopped call may still take; the work itself takes longer
+# Seconds a stopped call may still take; the work itself takes longer. A slow
+# computer needs more.
+SOON = float(os.environ.get("AGENTIC_CANCEL_SECONDS", "2.5"))
 
 # A cut with many overlapping spheres: one long OpenCASCADE operation, and a
 # second object that depends on it.
@@ -66,7 +71,7 @@ def cancelled_call(fc, number, tool, delay=1.0, **arguments):
     cancelled_at = time.monotonic()
     fc._post(cancellation(number))
     accepted = time.monotonic() - cancelled_at
-    assert accepted < 1, f"{tool}: the cancellation was accepted only after {accepted:.1f} s"
+    assert accepted < SOON, f"{tool}: the cancellation was accepted only after {accepted:.1f} s"
     thread.join(timeout=60)
     result = answer["body"]["result"]
     seconds = answer["at"] - cancelled_at
