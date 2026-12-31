@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <fstream>
 
+#include "FileStore.h"
 #include "Project.h"
 
 using json = nlohmann::json;
@@ -84,15 +85,7 @@ void Project::load()
 void Project::save() const
 {
     const fs::path file = rootPath / settingsFile;
-    const fs::path temp = rootPath / (std::string(settingsFile) + ".tmp");
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            throw std::runtime_error("cannot write " + file.string());
-        }
-        out << values.toJson().dump(2) << '\n';
-    }
-    fs::rename(temp, file);
+    FileStore::atomicWrite(file, values.toJson().dump(2) + "\n");
 }
 
 const fs::path& Project::root() const

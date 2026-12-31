@@ -96,6 +96,15 @@ public:
     static std::string versionOf(const std::string& content);
     std::string relativeOf(const std::filesystem::path& absolute) const;
 
+    /// Writes `content` to `full` atomically: an exclusive, non-following
+    /// temporary file with an unguessable name next to the target, then a
+    /// rename over it. A file or symlink planted at the temporary name makes
+    /// the write fail instead of being followed, so a crafted project cannot
+    /// divert a write out of the root (the destination itself is already
+    /// confined by resolve()). Creates parent folders. Throws
+    /// std::runtime_error on failure, leaving no temporary file behind.
+    static void atomicWrite(const std::filesystem::path& full, const std::string& content);
+
     static constexpr std::uintmax_t maxTextBytes = 8 * 1024 * 1024;
 
 private:

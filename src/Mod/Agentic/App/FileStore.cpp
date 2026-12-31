@@ -6,9 +6,18 @@
 #include <chrono>
 #include <fstream>
 #include <sstream>
+#include <system_error>
+
+#ifndef _WIN32
+# include <cerrno>
+# include <fcntl.h>
+# include <sys/stat.h>
+# include <unistd.h>
+#endif
 
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QRandomGenerator>
 #include <QTimeZone>
 
 #include "FileStore.h"
@@ -234,6 +243,74 @@ ReadResult FileStore::read(const std::string& relative) const
     return result;
 }
 
+void FileStore::atomicWrite(const fs::path& full, const std::string& content)
+{
+    std::error_code ec;
+    fs::create_directories(full.parent_path(), ec);
+
+    // An unguessable temporary name, so no one can pre-plant a file or symlink
+    // at it between calls.
+    const std::string suffix
+        = QString::number(QRandomGenerator::system()->generate64(), 16).toStdString();
+    const fs::path temp = full.parent_path()
+        / (".agentic-" + full.filename().string() + "." + suffix + ".tmp");
+
+#ifdef _WIN32
+    // No O_NOFOLLOW/O_EXCL via ofstream; the unguessable name is the defence.
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        if (!out) {
+            throw std::runtime_error("cannot write " + full.string());
+        }
+        out.write(content.data(), static_cast<std::streamsize>(content.size()));
+        out.close();
+        if (!out) {
+            std::error_code ignore;
+            fs::remove(temp, ignore);
+            throw std::runtime_error("cannot write " + full.string());
+        }
+    }
+#else
+    // O_EXCL|O_NOFOLLOW: the open fails if anything already exists at the name,
+    // and never follows a symlink, so the write cannot land outside the folder.
+    // Mode 0666 matches the previous std::ofstream; the umask trims it.
+    const int fd = ::open(
+        temp.c_str(),
+        O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+        S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH
+    );
+    if (fd < 0) {
+        throw std::runtime_error("cannot write " + full.string());
+    }
+    bool ok = true;
+    std::size_t offset = 0;
+    while (offset < content.size()) {
+        const ssize_t n = ::write(fd, content.data() + offset, content.size() - offset);
+        if (n < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            ok = false;
+            break;
+        }
+        offset += static_cast<std::size_t>(n);
+    }
+    ok = (::close(fd) == 0) && ok;
+    if (!ok) {
+        std::error_code ignore;
+        fs::remove(temp, ignore);
+        throw std::runtime_error("cannot write " + full.string());
+    }
+#endif
+
+    fs::rename(temp, full, ec);
+    if (ec) {
+        std::error_code ignore;
+        fs::remove(temp, ignore);
+        throw std::runtime_error("cannot write " + full.string() + ": " + ec.message());
+    }
+}
+
 WriteResult FileStore::writeResolved(
     const fs::path& full,
     const std::string& relative,
@@ -241,16 +318,7 @@ WriteResult FileStore::writeResolved(
     const std::optional<std::string>& oldContent
 )
 {
-    fs::create_directories(full.parent_path());
-    const fs::path temp = full.parent_path() / (".agentic-" + full.filename().string() + ".tmp");
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            throw std::runtime_error("cannot write " + relative);
-        }
-        out.write(content.data(), static_cast<std::streamsize>(content.size()));
-    }
-    fs::rename(temp, full);
+    atomicWrite(full, content);
 
     WriteResult result;
     result.path = relative;

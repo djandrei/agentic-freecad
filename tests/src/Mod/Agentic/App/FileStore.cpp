@@ -96,6 +96,23 @@ TEST_F(FileStoreTest, escapesAreRefused)
     EXPECT_NO_THROW(store->resolve((root / "sub").string(), true));
 }
 
+TEST_F(FileStoreTest, writeDoesNotFollowAPlantedTempSymlink)
+{
+    // A crafted project could contain a symlink at the temporary name a write
+    // used to use (".agentic-<name>.tmp"), pointing out of the root. The write
+    // must land on the target as a regular file and never follow the link.
+    std::ofstream(outside / "divert.txt") << "ORIGINAL";
+    fs::create_symlink(outside / "divert.txt", root / ".agentic-note.txt.tmp");
+
+    EXPECT_NO_THROW(store->write("note.txt", "safe\n", std::nullopt));
+
+    EXPECT_TRUE(fs::is_regular_file(fs::symlink_status(root / "note.txt")));
+    EXPECT_EQ(store->read("note.txt").content, "safe\n");
+    std::ifstream diverted(outside / "divert.txt");
+    std::string contents((std::istreambuf_iterator<char>(diverted)), {});
+    EXPECT_EQ(contents, "ORIGINAL");  // the write did not reach outside the root
+}
+
 TEST_F(FileStoreTest, listingSkipsHiddenAndSorts)
 {
     store->write("b.txt", "b", std::nullopt);
