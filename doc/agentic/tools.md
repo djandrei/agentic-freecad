@@ -591,7 +591,7 @@ Hints: read-only.
 
 ### `preferences_set`
 
-Set one preference value. The type follows the JSON value (bool, int, float, string) unless `type` says otherwise; `unsigned` is for colour values. Pass `value: null` to remove the key. Macro/MacroPath is refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
+Set one preference value. The type follows the JSON value (bool, int, float, string) unless `type` says otherwise; `unsigned` is for colour values. Pass `value: null` to remove the key. Preferences that name a folder FreeCAD runs code from (Macro/MacroPath, Mod/CAM/DefaultFilePath) are refused while code is switched off (AGENTIC_CAPABILITIES_OFF).
 
 Hints: destructive, idempotent.
 
