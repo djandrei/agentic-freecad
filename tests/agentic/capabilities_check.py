@@ -252,6 +252,12 @@ def check_code(binary, folder, baseline, macro_dir):
         for path in ("BaseApp/Preferences/Macro", "User parameter:BaseApp/Preferences/Macro"):
             expect_error(CODE_REFUSED, fc.call, "preferences_set", path=path, key="MacroPath",
                          value=os.path.join(folder, "project"))
+        # Nor the CAM post-processor search path: a CAM Job's onDocumentRestored
+        # exec()s every *_post.py it finds there, so a crafted document plus a
+        # planted <name>_post.py in the project would run code with code off.
+        for path in ("BaseApp/Preferences/Mod/CAM", "User parameter:BaseApp/Preferences/Mod/CAM"):
+            expect_error(CODE_REFUSED, fc.call, "preferences_set", path=path,
+                         key="DefaultFilePath", value=os.path.join(folder, "project"))
         assert markers_written(folder) == [], markers_written(folder)
     print(
         f"ok: code off, {len(CODE_TOOLS)} tools gone, no addon, macro or proxy code ran, "

@@ -3,6 +3,9 @@
 #include "PreCompiled.h"
 
 #include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <App/Application.h>
 #include <Base/Parameter.h>
@@ -25,6 +28,21 @@ std::string fullPath(const std::string& path)
     }
     return "User parameter:" + path;
 }
+
+/// Preferences that name a folder FreeCAD runs code from. While the `code`
+/// capability is off, setting one is refused: an agent could otherwise point a
+/// code-search path at a folder it can write to (its project) and have trusted
+/// FreeCAD code execute a file planted there, which is exactly what `code` off
+/// is meant to prevent. Each entry is {group path, key}.
+///   - Macro/MacroPath: FreeCAD puts this folder on sys.path at the next start.
+///   - Mod/CAM/DefaultFilePath: the CAM post-processor search path. A CAM Job's
+///     onDocumentRestored runs classifyPostProcessor(), which exec()s every
+///     *_post.py it finds there, so opening a crafted document would run a
+///     planted post-processor. Add a new such preference here.
+const std::vector<std::pair<std::string, std::string>> codePathPreferences {
+    {"BaseApp/Preferences/Macro", "MacroPath"},
+    {"BaseApp/Preferences/Mod/CAM", "DefaultFilePath"},
+};
 
 Base::Reference<ParameterGrp> group(const std::string& path)
 {
@@ -86,7 +104,8 @@ void registerPreferenceTools(Protocol& protocol, Runtime& runtime)
         "preferences_set",
         "Set one preference value. The type follows the JSON value (bool, int, float, "
         "string) unless `type` says otherwise; `unsigned` is for colour values. Pass "
-        "`value: null` to remove the key. Macro/MacroPath is refused while code is switched "
+        "`value: null` to remove the key. Preferences that name a folder FreeCAD runs code "
+        "from (Macro/MacroPath, Mod/CAM/DefaultFilePath) are refused while code is switched "
         "off (AGENTIC_CAPABILITIES_OFF).",
         {{"type", "object"},
          {"properties",
@@ -107,15 +126,21 @@ void registerPreferenceTools(Protocol& protocol, Runtime& runtime)
             const std::string key = args["key"].get<std::string>();
             const json& value = args["value"];
             auto grp = group(path);
-            // At start FreeCAD puts the folder MacroPath names on sys.path, so a
-            // later session could import what this one wrote into its project.
+            // Refuse any preference that names a folder FreeCAD runs code from
+            // while `code` is off (see codePathPreferences): otherwise an agent
+            // could aim one at its project and have trusted code run a file it
+            // planted there.
             const auto& off = runtime.capabilitiesOff();
-            if (std::find(off.begin(), off.end(), "code") != off.end() && key == "MacroPath"
-                && grp == group("BaseApp/Preferences/Macro")) {
-                throw std::invalid_argument(
-                    "MacroPath names a folder Python imports code from, and code is switched "
-                    "off (AGENTIC_CAPABILITIES_OFF=code)"
-                );
+            if (std::find(off.begin(), off.end(), "code") != off.end()) {
+                for (const auto& [codeGroup, codeKey] : codePathPreferences) {
+                    if (key == codeKey && fullPath(path) == fullPath(codeGroup)) {
+                        throw std::invalid_argument(
+                            codeKey
+                            + " names a folder FreeCAD runs code from, and code is switched "
+                              "off (AGENTIC_CAPABILITIES_OFF=code)"
+                        );
+                    }
+                }
             }
             std::string type = args.value("type", std::string());
             std::string python;
