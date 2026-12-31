@@ -1,11 +1,11 @@
-Agentic-FreeCAD is a fork of [FreeCAD](https://www.freecad.org) built for AI agents: a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server inside FreeCAD offers it to an agent as structured tools, and a person can watch the agent work in the viewer or run everything headless. This release is sandbox hardening and security fixes: the tools, their arguments and the FreeCAD base are the same as in [agentic-2026.12.5](https://github.com/djandrei/agentic-freecad/releases/tag/agentic-2026.12.5), and so is the FreeCAD base (upstream `main` at `487bcfa1e0`, version 27.1.0 development). If you come from an earlier release, read the [2026.12.4 notes](https://github.com/djandrei/agentic-freecad/releases/tag/agentic-2026.12.4) too: they list what you may have to change.
+Agentic-FreeCAD is a fork of [FreeCAD](https://www.freecad.org) built for AI agents: a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server inside FreeCAD offers it to an agent as structured tools, and a person can watch the agent work in the viewer or run everything headless. This release is sandbox hardening and security fixes: the tools and their arguments are the same as in [agentic-2026.12.5](https://github.com/djandrei/agentic-freecad/releases/tag/agentic-2026.12.5), and so is the FreeCAD base (upstream `main` at `487bcfa1e0`, version 27.1.0 development). If you come from an earlier release, read the [2026.12.4 notes](https://github.com/djandrei/agentic-freecad/releases/tag/agentic-2026.12.4) too: they list what you may have to change.
 
 ## Changes since agentic-2026.12.5
 
-- **Sandbox hardening and security fixes.** This release tightens how writes are confined to the agent's project folder, and closes a gap in the capability switches (`AGENTIC_CAPABILITIES_OFF`). No tool, argument or output changes: a client needs no changes.
+- **Sandbox hardening and security fixes.** This release tightens how writes are confined to the agent's project folder, and closes a gap in the capability switches (`AGENTIC_CAPABILITIES_OFF`). The tools and their arguments stay the same.
 - **Upgrade recommended**, especially if you run agentic-freecad as a hosted or multi-tenant service, or expose it to untrusted projects or documents.
 
-The tools and their arguments are unchanged, so the [tool reference](https://github.com/djandrei/agentic-freecad/blob/agentic-2026.12.6/doc/agentic/tools.md) is the same as in the previous release.
+In the tool reference, only the description of `preferences_set` changed.
 
 Documentation: [`doc/agentic/README.md`](https://github.com/djandrei/agentic-freecad/blob/agentic-2026.12.6/doc/agentic/README.md), client setup in [`client-setup.md`](https://github.com/djandrei/agentic-freecad/blob/agentic-2026.12.6/doc/agentic/client-setup.md) and the tool reference in [`tools.md`](https://github.com/djandrei/agentic-freecad/blob/agentic-2026.12.6/doc/agentic/tools.md).
 
